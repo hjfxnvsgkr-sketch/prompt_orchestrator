@@ -2,11 +2,37 @@
 
 This folder contains the pywebview-based launcher and PyInstaller build script.
 
+## Environment
+
+- Shared runtime (desktop, CLI, kiosk): set `PO_BACKEND_URL` (and optional `PO_API_KEY`) plus worker connectors `LEONARDO_API_KEY`, `AUDIO_API_KEY`, `DEFAULT_AI_KEY` and their endpoint overrides when you want local jobs to call external providers. See `docs/config_keys.md` for the full list.
+- macOS signing/notarization: export `CODESIGN_IDENTITY` (and optional `CODESIGN_ENTITLEMENTS`) plus `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, `NOTARY_APP_SPECIFIC_PW`. Real values live under `~/secure_env/production.env`; the packaging scripts read them from the shell.
+- Windows signing: `desktop/package_windows.ps1` reads `WINDOWS_PFX_PATH` + `WINDOWS_PFX_PASSWORD` (or the `WINDOWS_CERT_*` aliases) when `-SkipSign` is not passed. A template `.env.windows.example` at the repo root carries demo values you can copy to `desktop/dist/PromptOrchestrator/.env` or embed via `-EmbedEnv`.
+
 ## Build steps (macOS)
 
 ```bash
 cd tools/prompt_orchestrator
 ./build_app.sh
+open desktop/dist/PromptOrchestrator.app   # FastAPI otomatik kalkar, kiosk UI açılır
+```
+
+Temiz build:
+
+```bash
+rm -rf desktop/.venv desktop/build desktop/dist
+./build_app.sh
+```
+
+FastAPI dokümantasyonuna bakmak için:
+
+```bash
+open http://127.0.0.1:8060/docs
+```
+
+Finder double-click senaryosu:
+
+```bash
+bash desktop/build_app.command
 ```
 
 The script creates a virtualenv, installs dependencies, and produces:

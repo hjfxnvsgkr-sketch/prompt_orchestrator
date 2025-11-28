@@ -7,6 +7,7 @@ __pycache__/
 .venv/
 .env
 .env.*
+!.env.windows.example
 .pytest_cache/
 
 # macOS
@@ -28,4 +29,3 @@ queue_state.json
 
 # Node
 node_modules/
-

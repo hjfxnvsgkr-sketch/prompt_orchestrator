@@ -1,0 +1,8 @@
+description: Default visual preset for Windows build
+kind: visual
+upscaler: pillow-mock
+target_size:
+  - 768
+  - 768
+tint: "#4a90e2"
+output_format: png

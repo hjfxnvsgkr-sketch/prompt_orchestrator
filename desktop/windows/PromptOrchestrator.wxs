@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Prompt Orchestrator"
+    Manufacturer="MetaCortex"
+    Language="1033"
+    Version="0.1.0"
+    UpgradeCode="PUT-GUID-HERE">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPCOMMENTS" Value="Prompt Orchestrator desktop (PyInstaller + WebView2)." />
+    <Property Id="ARPURLINFOABOUT" Value="https://metacortexstudio.app" />
+    <Property Id="ARPHELPLINK" Value="https://metacortexstudio.app/support" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://metacortexstudio.app/releases" />
+
+    <Feature Id="MainFeature" Title="Prompt Orchestrator" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="PromptOrchestrator" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="Prompt Orchestrator" />
+      </Directory>
+    </Directory>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles">
+      <!--
+        Harvest the portable bundle into a fragment:
+          heat dir "$(var.DistRoot)" -cg HarvestedPromptOrchestrator -dr INSTALLFOLDER -srd -var var.DistRoot -out PromptOrchestrator.Harvested.wxs
+        Then include the generated ComponentGroupRef below.
+      -->
+      <ComponentGroupRef Id="HarvestedPromptOrchestrator" />
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="StartMenuShortcut" Guid="PUT-GUID-HERE">
+      <Shortcut
+        Id="ProgramMenuShortcut"
+        Directory="ApplicationProgramsFolder"
+        Name="Prompt Orchestrator"
+        Target="[INSTALLFOLDER]\\PromptOrchestrator.exe"
+        Icon="AppIcon"
+        IconIndex="0"
+        WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\\PromptOrchestrator" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

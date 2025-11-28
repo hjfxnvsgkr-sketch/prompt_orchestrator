@@ -1,0 +1,3 @@
+id,prompt,modality,route,preset,output_path,timestamp
+demo-visual-001,"Hero sprite sheet with idle/walk/attack",visual,image_orchestrator,visual,samples/output/demo-visual-001/preview.png,2025-11-24T00:00:00Z
+demo-audio-001,"Ambient tavern loop with chatter and clinking glasses",audio,audio_processing,audio,samples/output/demo-audio-001/audio_stub.txt,2025-11-24T00:00:01Z

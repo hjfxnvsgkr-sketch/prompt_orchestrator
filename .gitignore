@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.so
+*.egg-info/
+.venv/
+.env
+.env.*
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Build artifacts
+build/
+dist/
+desktop/build/
+desktop/dist/
+desktop/_internal/
+
+# Runtime state
+queue_state.json
+
+# Node
+node_modules/
+

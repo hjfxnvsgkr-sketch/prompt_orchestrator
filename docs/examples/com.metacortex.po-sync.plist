@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.metacortex.po-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-c</string>
+    <string>cd "$HOME/tools/prompt_orchestrator" && ./sync_from_remote.sh &gt;&gt; "$HOME/Library/Logs/po-sync.log" 2&gt;&gt; "$HOME/Library/Logs/po-sync.err.log"</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/USER/Library/Logs/po-sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/USER/Library/Logs/po-sync.err.log</string>
+</dict>
+</plist>

@@ -1,0 +1,3 @@
+Wide 3D render of a farm barn with colorful lighting
+Looping rain ambience with distant thunder
+Godot-ready sprite sheet for a wizard idle animation

@@ -1,0 +1,21 @@
+[Unit]
+Description=Prompt Orchestrator HTTP agent (FastAPI trigger for sync + smoke)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=poadmin
+WorkingDirectory=/home/poadmin/tools/prompt_orchestrator
+Environment=PO_REPO_ROOT=/home/poadmin/tools/prompt_orchestrator
+Environment=PO_AGENT_HOST=0.0.0.0
+Environment=PO_AGENT_PORT=8081
+Environment=PO_INTERVAL_PATH=/home/poadmin/inbox_interval.conf
+ExecStart=/home/poadmin/tools/prompt_orchestrator/.venv/bin/python automation/po_http_agent.py
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

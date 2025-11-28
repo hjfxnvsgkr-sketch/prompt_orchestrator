@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prompt Orchestrator Kiosk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      font-family: "Segoe UI", "SF Pro Text", system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      background: #0f1522;
+      color: #f3f4f5;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    main {
+      flex: 1;
+      padding: 0 0 24px;
+    }
+    .kiosk-layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .kiosk-row {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .kiosk-column {
+      min-width: 0;
+    }
+    .kiosk-card {
+      background: rgba(17, 24, 39, 0.8);
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(8, 15, 37, 0.45);
+    }
+    .kiosk-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .kiosk-card-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+    .kiosk-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .kiosk-subgrid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .prompt-details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .submit-wrapper {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+    }
+    .kiosk-subcard {
+      background: rgba(5, 10, 20, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .kiosk-subtitle {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(5, 10, 20, 0.7);
+      color: inherit;
+      font-family: inherit;
+      margin-bottom: 12px;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: #4f46e5;
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.15s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+    }
+    .button-secondary {
+      background: #334155;
+    }
+    .kiosk-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .help-text {
+      font-size: 0.85rem;
+      opacity: 0.75;
+    }
+    .help-text.warning {
+      color: #f87171;
+      opacity: 0.9;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: left;
+      padding: 8px;
+    }
+    th {
+      font-size: 0.8rem;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+    tbody tr:hover {
+      background: rgba(79, 70, 229, 0.1);
+    }
+    .jobs-table-wrapper {
+      overflow: auto;
+      max-height: 380px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 4px;
+    }
+    #status {
+      font-size: 0.85rem;
+      opacity: 0.85;
+    }
+    .filter-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+    .filter-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-field label {
+      margin: 0;
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+    .filter-field select {
+      min-width: 140px;
+      margin-bottom: 0;
+    }
+    footer {
+      padding: 8px 24px;
+      font-size: 0.75rem;
+      opacity: 0.6;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    @media (min-width: 960px) {
+      .kiosk-row {
+        display: flex;
+        flex-direction: column;
+      }
+      .kiosk-subgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin: 0; font-size: 1.3rem;">Prompt Orchestrator</h1>
+      <div id="status"></div>
+    </div>
+    <div>
+      API URL:
+      <input id="apiUrl" value="http://localhost:8060" style="width: 240px;" />
+      <button onclick="saveSettings()">Save</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="kiosk-layout">
+      <div class="kiosk-row">
+        <section class="kiosk-card kiosk-column">
+          <div class="kiosk-card-header">
+            <h2>Prompt Text</h2>
+          </div>
+          <div class="kiosk-card-body">
+            <div>
+              <label for="promptText">Prompt Text</label>
+              <textarea
+                id="promptText"
+                rows="8"
+                placeholder="Paste one or many prompts here…"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                style="max-height: 260px; min-height: 160px; width: 100%; resize: none;"
+              ></textarea>
+              <p class="help-text" style="margin: 6px 0 0;">Each non-empty line becomes one job. Paste as many as you like.</p>
+            </div>
+
+            <div class="prompt-details-grid">
+              <div>
+                <label for="promptType">Prompt Type</label>
+                <select id="promptType">
+                  <option value="">Auto</option>
+                  <option value="visual">Visual</option>
+                  <option value="audio">Audio</option>
+                  <option value="animation">Animation</option>
+                  <option value="video">Video</option>
+                </select>
+              </div>
+              <div>
+                <label for="promptSubmitter">Submitter</label>
+                <input id="promptSubmitter" placeholder="Terminal name" />
+              </div>
+              <div>
+                <label for="promptTarget">Target Dir (optional)</label>
+                <input id="promptTarget" placeholder="Assets/... (optional)" />
+              </div>
+              <div class="submit-wrapper">
+                <button style="width: 180px;" onclick="submitPrompts()">Submit Prompt</button>
+              </div>
+            </div>
+
+            <div class="kiosk-subcard" style="margin-top: 8px;">
+              <div class="kiosk-subtitle">Upload JSON/JSONL (optional)</div>
+              <p class="help-text" style="margin: 0 0 8px;">Each line or array item must include a prompt field or raw text.</p>
+              <div class="kiosk-form-grid">
+                <div>
+                  <label for="uploadSubmitter">Default Submitter</label>
+                  <input id="uploadSubmitter" placeholder="Uploader name" />
+                </div>
+                <div>
+                  <label for="uploadFile">File</label>
+                  <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                    <input type="file" id="uploadFile" accept=".jsonl,.json,.txt" style="flex:1;" />
+                    <button onclick="uploadJsonl()">Upload</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="kiosk-card kiosk-column">
+          <div class="kiosk-card-header">
+            <h2>Worker Control</h2>
+          </div>
+          <div class="kiosk-card-body">
+            <div class="kiosk-form-grid">
+              <div>
+                <label for="workerApiUrl">API URL</label>
+                <input id="workerApiUrl" placeholder="http://localhost:8060" />
+              </div>
+              <div>
+                <label for="workerId">Worker ID</label>
+                <input id="workerId" placeholder="desktop-worker" />
+              </div>
+              <div>
+                <label for="workerModalities">Modalities (comma)</label>
+                <input id="workerModalities" placeholder="visual,audio,animation,video" />
+              </div>
+              <div>
+                <label for="imageApiKey">Image API Key</label>
+                <input id="imageApiKey" placeholder="Image API key (hidden)" />
+              </div>
+              <div>
+                <label for="imageEndpoint">Image Endpoint (optional)</label>
+                <input id="imageEndpoint" placeholder="https://api.leonardo.ai/v1/generations" />
+              </div>
+              <div>
+                <label for="audioApiKey">Audio API Key</label>
+                <input id="audioApiKey" placeholder="11labs/voice API key (optional)" />
+              </div>
+              <div>
+                <label for="audioEndpoint">Audio Endpoint (optional)</label>
+                <input id="audioEndpoint" placeholder="https://api.audio.service/generate" />
+              </div>
+              <div>
+                <label for="animationApiKey">Animation API Key</label>
+                <input id="animationApiKey" placeholder="Animation model key (optional)" />
+              </div>
+              <div>
+                <label for="animationEndpoint">Animation Endpoint (optional)</label>
+                <input id="animationEndpoint" placeholder="https://api.animation.service/generate" />
+              </div>
+              <div>
+                <label for="videoApiKey">Video API Key</label>
+                <input id="videoApiKey" placeholder="Video model key (optional)" />
+              </div>
+              <div>
+                <label for="videoEndpoint">Video Endpoint (optional)</label>
+                <input id="videoEndpoint" placeholder="https://api.video.service/generate" />
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button onclick="startWorker()">Save & Start Worker</button>
+              <button class="button-secondary" onclick="stopWorker()">Stop Worker</button>
+            </div>
+            <div class="help-text warning">Desktop app dışında worker başlatılamaz.</div>
+            <div id="workerStatus" class="help-text"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="kiosk-card">
+        <div class="kiosk-card-header">
+          <h2>Recent Jobs</h2>
+          <div class="filter-row">
+            <div class="filter-field">
+              <label for="filterStatus">Status</label>
+              <select id="filterStatus" onchange="refreshJobs()">
+                <option value="">All</option>
+                <option value="queued">Queued</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filterModality">Modality</label>
+              <select id="filterModality" onchange="refreshJobs()">
+                <option value="">All</option>
+                <option value="visual">Visual</option>
+                <option value="audio">Audio</option>
+                <option value="animation">Animation</option>
+                <option value="video">Video</option>
+              </select>
+            </div>
+            <button onclick="refreshJobs()">Refresh</button>
+          </div>
+        </div>
+        <div class="jobs-table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Status</th>
+                <th>Modality</th>
+                <th>Submitter</th>
+                <th>Prompt</th>
+                <th>Created</th>
+                <th>Assignee</th>
+              </tr>
+            </thead>
+            <tbody id="jobsTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>Codex Prompt Orchestrator Kiosk — macOS offline friendly</footer>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const jobsTable = document.getElementById("jobsTable");
+    const apiInput = document.getElementById("apiUrl");
+    const storageKey = "codex-orchestrator-settings";
+    const workerStorageKey = "codex-orchestrator-worker";
+    const workerStatus = document.getElementById("workerStatus");
+
+    function loadSettings() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        if (stored.apiUrl) apiInput.value = stored.apiUrl;
+        if (stored.promptSubmitter) document.getElementById("promptSubmitter").value = stored.promptSubmitter;
+        if (stored.uploadSubmitter) document.getElementById("uploadSubmitter").value = stored.uploadSubmitter;
+      } catch (err) {
+        console.warn("Failed to load settings", err);
+      }
+      try {
+        const worker = JSON.parse(localStorage.getItem(workerStorageKey) || "{}");
+        if (worker.apiUrl) document.getElementById("workerApiUrl").value = worker.apiUrl;
+        if (worker.workerId) document.getElementById("workerId").value = worker.workerId;
+        if (worker.modalities) document.getElementById("workerModalities").value = worker.modalities;
+        if (worker.imageApiKey) document.getElementById("imageApiKey").value = worker.imageApiKey;
+        if (worker.imageEndpoint) document.getElementById("imageEndpoint").value = worker.imageEndpoint;
+        if (worker.audioApiKey) document.getElementById("audioApiKey").value = worker.audioApiKey;
+        if (worker.audioEndpoint) document.getElementById("audioEndpoint").value = worker.audioEndpoint;
+        if (worker.animationApiKey) document.getElementById("animationApiKey").value = worker.animationApiKey;
+        if (worker.animationEndpoint) document.getElementById("animationEndpoint").value = worker.animationEndpoint;
+        if (worker.videoApiKey) document.getElementById("videoApiKey").value = worker.videoApiKey;
+        if (worker.videoEndpoint) document.getElementById("videoEndpoint").value = worker.videoEndpoint;
+      } catch (err) {
+        console.warn("Failed to load worker settings", err);
+      }
+    }
+
+    function saveSettings() {
+      const payload = {
+        apiUrl: apiInput.value || "http://localhost:8060",
+        promptSubmitter: document.getElementById("promptSubmitter").value,
+        uploadSubmitter: document.getElementById("uploadSubmitter").value,
+      };
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+      setStatus("Settings saved.", "success");
+    }
+
+    function setStatus(text, tone = "info") {
+      statusEl.textContent = text;
+      statusEl.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
+    }
+
+    function setWorkerStatus(text, tone = "info") {
+      if (!workerStatus) return;
+      workerStatus.textContent = text;
+      workerStatus.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
+    }
+
+    async function apiRequest(path, options = {}) {
+      const base = apiInput.value || "http://localhost:8060";
+      const url = `${base.replace(/\/$/, "")}${path}`;
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || response.statusText);
+      }
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        return response.json();
+      }
+      return {};
+    }
+
+    async function submitPrompts() {
+      const promptInput = document.getElementById("promptText");
+      const rawText = promptInput?.value || "";
+      const trimmed = rawText.trim();
+      if (!trimmed) {
+        setStatus("Prompt text required.", "error");
+        return;
+      }
+      const lines = rawText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const submitter = document.getElementById("promptSubmitter")?.value || "kiosk";
+      const targetDir = document.getElementById("promptTarget")?.value || null;
+      const modality = document.getElementById("promptType")?.value || null;
+
+      const prompts = lines.length ? lines : [trimmed];
+      const payload =
+        prompts.length > 1
+          ? prompts.map((p) => ({ prompt: p, modality, submitter, target_dir: targetDir, payload: {} }))
+          : { prompt: prompts[0], modality, submitter, target_dir: targetDir, payload: {} };
+      try {
+        await apiRequest("/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        setStatus(`Queued ${prompts.length} prompt${prompts.length > 1 ? "s" : ""}.`, "success");
+        if (promptInput) promptInput.value = "";
+        refreshJobs();
+      } catch (err) {
+        console.error(err);
+        setStatus(`Submit failed: ${err.message}`, "error");
+      }
+    }
+
+    // Safari/AutoFill bazen paste'i engelleyebiliyor; manuel paste handler ekledik.
+    (() => {
+      const attachManualPaste = (elementId) => {
+        const promptInput = document.getElementById(elementId);
+        if (!promptInput) return;
+        promptInput.addEventListener("paste", (event) => {
+          const text = event.clipboardData?.getData("text/plain");
+          if (!text) return;
+          event.preventDefault();
+          const start = promptInput.selectionStart ?? promptInput.value.length;
+          const end = promptInput.selectionEnd ?? start;
+          const current = promptInput.value;
+          promptInput.value = current.slice(0, start) + text + current.slice(end);
+        });
+      };
+      attachManualPaste("promptText");
+    })();
+
+    async function startWorker() {
+      if (!window.pywebview || !window.pywebview.api) {
+        setWorkerStatus("Desktop app dışında worker başlatılamaz.", "error");
+        return;
+      }
+      const payload = {
+        api_url: document.getElementById("workerApiUrl").value || apiInput.value || "http://localhost:8060",
+        worker_id: document.getElementById("workerId").value || "desktop-worker",
+        modalities: (document.getElementById("workerModalities").value || "visual").split(",").map((m) => m.trim()).filter(Boolean),
+        routes: ["image_orchestrator", "audio_processing", "animation_processing", "video_processing"],
+        image_api_key: document.getElementById("imageApiKey").value,
+        image_endpoint: document.getElementById("imageEndpoint").value,
+        audio_api_key: document.getElementById("audioApiKey").value,
+        audio_endpoint: document.getElementById("audioEndpoint").value,
+        animation_api_key: document.getElementById("animationApiKey").value,
+        animation_endpoint: document.getElementById("animationEndpoint").value,
+        video_api_key: document.getElementById("videoApiKey").value,
+        video_endpoint: document.getElementById("videoEndpoint").value,
+      };
+      localStorage.setItem(workerStorageKey, JSON.stringify({
+        apiUrl: payload.api_url,
+        workerId: payload.worker_id,
+        modalities: (document.getElementById("workerModalities").value || "visual,audio"),
+        imageApiKey: payload.image_api_key,
+        imageEndpoint: payload.image_endpoint,
+        audioApiKey: payload.audio_api_key,
+        audioEndpoint: payload.audio_endpoint,
+        animationApiKey: payload.animation_api_key,
+        animationEndpoint: payload.animation_endpoint,
+        videoApiKey: payload.video_api_key,
+        videoEndpoint: payload.video_endpoint,
+      }));
+      try {
+        const result = await window.pywebview.api.start_worker(payload);
+        setWorkerStatus(result, "success");
+      } catch (err) {
+        console.error(err);
+        setWorkerStatus(err.message || "Failed to start worker", "error");
+      }
+    }
+
+    async function stopWorker() {
+      if (!window.pywebview || !window.pywebview.api) {
+        setWorkerStatus("Desktop app dışında worker başlatılamaz.", "error");
+        return;
+      }
+      try {
+        const result = await window.pywebview.api.stop_worker();
+        setWorkerStatus(result, "success");
+      } catch (err) {
+        console.error(err);
+        setWorkerStatus(err.message || "Failed to stop worker", "error");
+      }
+    }
+
+    async function uploadJsonl() {
+      const fileInput = document.getElementById("uploadFile");
+      if (!fileInput.files.length) {
+        setStatus("Select a JSON/JSONL file first.", "error");
+        return;
+      }
+      const file = fileInput.files[0];
+      const submitter = document.getElementById("uploadSubmitter").value || "upload";
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("default_submitter", submitter);
+      try {
+        await apiRequest("/jobs/upload", {
+          method: "POST",
+          body: formData,
+        });
+        setStatus("Batch uploaded.", "success");
+        fileInput.value = "";
+        refreshJobs();
+      } catch (err) {
+        console.error(err);
+        setStatus(`Upload failed: ${err.message}`, "error");
+      }
+    }
+
+    function formatDate(ts) {
+      if (!ts) return "";
+      return new Date(ts * 1000).toLocaleString();
+    }
+
+    async function refreshJobs() {
+      const statusFilter = document.getElementById("filterStatus").value;
+      const modalityFilter = document.getElementById("filterModality").value;
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (modalityFilter) params.set("modality", modalityFilter);
+      try {
+        const payload = await apiRequest(`/jobs?${params.toString()}`);
+        const jobs = payload.jobs || [];
+        jobsTable.innerHTML = "";
+        jobs.slice(-50).reverse().forEach((job) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${job.id}</td>
+            <td>${job.status}</td>
+            <td>${job.modality}</td>
+            <td>${job.submitter || ""}</td>
+            <td title="${job.prompt.replaceAll('"', "&quot;")}">${job.prompt.slice(0, 120)}</td>
+            <td>${formatDate(job.created_at)}</td>
+            <td>${job.assignee || ""}</td>
+          `;
+          jobsTable.appendChild(tr);
+        });
+        setStatus(`Loaded ${jobs.length} jobs.`);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Fetch error: ${err.message}`, "error");
+      }
+    }
+
+    loadSettings();
+    refreshJobs();
+    setInterval(refreshJobs, 15000);
+  </script>
+  
+
+
+<!-- PO_SECRET_INPUT_PATCH_V3 -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('input, textarea').forEach(function (el) {
+    try {
+      el.readOnly = false;
+      el.disabled = false;
+      el.removeAttribute('readonly');
+      el.removeAttribute('disabled');
+    } catch (e) {}
+  });
+
+  function looksSecret(el) {
+    var text = ((el.placeholder || '') + ' ' +
+                (el.name || '') + ' ' +
+                (el.id || '')).toLowerCase();
+    return text.indexOf('api key') !== -1 ||
+           text.indexOf('api_key') !== -1 ||
+           text.indexOf('apikey')  !== -1 ||
+           text.indexOf('token')   !== -1;
+  }
+
+  document.querySelectorAll("input").forEach(function (el) {
+    if (!looksSecret(el)) return;
+    try { el.type = 'text'; } catch (e) {}
+    el.style.webkitTextSecurity = 'disc';
+    el.setAttribute('autocomplete', 'off');
+    el.spellcheck = false;
+  });
+});
+</script>
+</body>
+
+</html>

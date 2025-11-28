@@ -1,0 +1,5 @@
+description: Game-export preset used for Unity/Godot stubs
+kind: game
+engine: unity
+atlas_padding: 4
+tile_size: 64

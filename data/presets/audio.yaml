@@ -1,0 +1,6 @@
+description: Basic audio rendering preset
+kind: audio
+format: wav
+sample_rate: 44100
+channels: 2
+voice: default

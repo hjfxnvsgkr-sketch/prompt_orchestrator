@@ -1,0 +1,20 @@
+[
+  {
+    "id": "demo-visual-001",
+    "prompt": "Hero sprite sheet with idle/walk/attack",
+    "modality": "visual",
+    "route": "image_orchestrator",
+    "preset": "visual",
+    "output_path": "samples/output/demo-visual-001/preview.png",
+    "timestamp": "2025-11-24T00:00:00Z"
+  },
+  {
+    "id": "demo-audio-001",
+    "prompt": "Ambient tavern loop with chatter and clinking glasses",
+    "modality": "audio",
+    "route": "audio_processing",
+    "preset": "audio",
+    "output_path": "samples/output/demo-audio-001/audio_stub.txt",
+    "timestamp": "2025-11-24T00:00:01Z"
+  }
+]

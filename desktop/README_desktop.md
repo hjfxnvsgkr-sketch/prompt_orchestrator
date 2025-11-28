@@ -1,0 +1,100 @@
+# Prompt Orchestrator Desktop Build
+
+This folder contains the pywebview-based launcher and PyInstaller build script.
+
+## Build steps (macOS)
+
+```bash
+cd tools/prompt_orchestrator
+./build_app.sh
+```
+
+The script creates a virtualenv, installs dependencies, and produces:
+
+```
+desktop/dist/PromptOrchestrator.app
+```
+
+### Launching
+
+Double-click the `.app`, or run:
+
+```bash
+open ~/tools/prompt_orchestrator/desktop/dist/PromptOrchestrator.app
+```
+
+The app starts the FastAPI server in the background and opens the kiosk UI inside a desktop window.
+
+### Worker control (kiosk içinden)
+
+- Sağ üstte API URL alanını kendi sunucu adresinize ayarlayın (`http://localhost:8060` varsayılan).
+- Soldaki “Worker Control” paneline:
+  - Worker ID (örn. `desktop-worker`)
+  - Modalities: `visual` (görsel modeller) ve/veya `audio`
+  - Image API Key (örn. Leonardo/ChatGPT image anahtarı) ve gerekirse endpoint
+  - Audio API Key + endpoint (11labs vb.)
+- “Save & Start Worker” butonu env’i kaydedip worker’ı başlatır; görsel/ses işleri sırayla seçtiğiniz servis(ler)e gönderilir.
+- “Stop Worker” ile arka plan çalışanı durdurabilirsiniz.
+
+### Optional one-click build
+
+Use `tools/prompt_orchestrator/desktop/build_app.command` to rebuild via Finder double-click.
+
+## Backend smoke test (macOS)
+
+Use the bundled smoke test to verify the FastAPI backend before recording a demo:
+
+```bash
+cd tools/prompt_orchestrator
+python3 desktop/smoke_test_backend.py
+```
+
+This runs the app in-process (no external services), calls `http://localhost:8060/health` for `status=ok`, queues a dummy prompt, and lists jobs using an isolated temp queue file.
+
+## Run backend manually (dev)
+
+When you need a live backend outside the packaged app:
+
+```bash
+cd ~/tools/prompt_orchestrator
+source .venv/bin/activate
+python3 server.py    # serves kiosk/api on http://localhost:8060
+```
+
+If you ever need the Windows-first layout (port 8070) on macOS, export `PYTHONPATH="$PWD/src"` and run `python -m prompt_orchestrator.server`, but the macOS app + kiosk use the 8060 backend above.
+
+## CLI quick start
+
+### macOS CLI (8060 legacy API)
+
+```bash
+# Local macOS zsh
+cd ~/tools/prompt_orchestrator
+python3 client_cli.py --host http://localhost:8060 --submitter desktop "High-res render of the atrium"
+python3 jobs_worker.py --host http://localhost:8060 --worker-id mac-worker --modalities visual --routes image_orchestrator --dry-run
+```
+
+Use `worker_cli.py --once` to inspect queue claims without invoking external APIs.
+
+### Windows Typer CLI (8070 FastAPI)
+
+```powershell
+# Windows PowerShell
+cd tools\prompt_orchestrator
+set PYTHONPATH=%CD%\src
+python -m prompt_orchestrator.cli send "High-res sprite sheet for the barn" --state-path %CD%\data\queue_state_windows.json
+python -m prompt_orchestrator.cli list-presets
+python -m prompt_orchestrator.cli export-manifest --dest .\manifests_export
+```
+
+Use `--output-root`, `--manifest-dir`, and `--log-path` when you want the queue, manifests, and logs to stay in a custom folder (e.g., inside a temp directory during tests).
+
+## Build steps (Windows)
+
+Requires Python 3.11, WebView2 runtime, and VS Build Tools (C++ workload). Run on a Windows runner:
+
+```powershell
+pwsh ./package_windows.ps1 -PythonLauncher py -PythonVersion 3.11
+```
+
+The script creates a venv, builds to `desktop/dist/windows/PromptOrchestrator`, zips the portable folder, copies `.env.windows.example`, and can optionally embed `~/secure_env/production.env` (`-EmbedEnv`) and sign with `signtool` when `-PfxPath`/`-PfxPassword` are provided.

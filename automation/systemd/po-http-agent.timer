@@ -1,0 +1,11 @@
+[Unit]
+Description=Watchdog timer for Prompt Orchestrator HTTP agent
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Unit=po-http-agent.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

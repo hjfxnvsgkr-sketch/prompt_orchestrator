@@ -3,7 +3,7 @@ Description=Watchdog timer for Prompt Orchestrator HTTP agent
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=15min
+OnUnitActiveSec=300
 Unit=po-http-agent.service
 Persistent=true
 

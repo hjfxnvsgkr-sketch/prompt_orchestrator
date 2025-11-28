@@ -75,10 +75,14 @@ fi
 LAST_COMMIT="$(git rev-parse --short HEAD)"
 LAST_MESSAGE="$(git log -1 --pretty=%s)"
 
+# Detect dirty working tree but do not stash; log and skip pull to avoid clobbering local work.
 if [ -n "$(git status --porcelain)" ]; then
-  STASH_NAME="auto-sync-$(date +%Y%m%d-%H%M%S)"
-  log "[sync] Local changes detected; stashing as $STASH_NAME"
-  git stash push -m "$STASH_NAME" --include-untracked >/dev/null
+  log "[sync] Working tree has uncommitted changes; skipping pull (no auto-stash)."
+  log "[sync] Fetching origin…"
+  git fetch origin
+  EXIT_STATE_WRITTEN=true
+  write_state 0 "dirty-working-tree" "$SMOKE_STATUS" "$HAD_UPDATES" "$LAST_COMMIT" "$LAST_MESSAGE"
+  exit 0
 fi
 
 log "[sync] Fetching origin…"

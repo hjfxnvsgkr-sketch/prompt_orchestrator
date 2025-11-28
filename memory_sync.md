@@ -218,3 +218,8 @@ tests remain in-progress pending verification.
 - FACT: `run_po_cycle_state.json` stores `last_run`, `exit_code`, `status`, `smoke`, `branch`, `had_updates`, `last_commit`, `last_message` for consumption by automation/agents.
 - DECISION: HTTP sync agent lives at `automation/po_http_agent.py` exposing `/run`, `/interval`, `/status`, `/logs`; `/interval` writes to `/home/poadmin/inbox_interval.conf` and all paths are configurable via env (`PO_REPO_ROOT`, `PO_RUNNER_PATH`, `PO_AGENT_PORT`, `PO_INTERVAL_PATH`, `PO_LOG_PATH`, `PO_STATE_PATH`, `PO_LOG_TAIL`).
 - DECISION: Systemd templates under `automation/systemd/po-http-agent.service` and `automation/systemd/po-http-agent.timer` run the agent under `.venv` as `poadmin` with journald logging (`journalctl -u po-http-agent.service`).
+
+## 2025-11-28T17:05Z PipelineCLIEngineer
+- FACT: `run_po_cycle.sh` now logs dirty working trees without auto-stashing, fetches origin, and skips pull/rebase when dirty. Clean trees still fetch/compare/rebase and run the optional smoke test (smoke failures warn only). State/logs remain at `logs/run_po_cycle_state.json` and `logs/run_po_cycle.log`.
+- FACT: `automation/po_http_agent.py` now binds to `127.0.0.1:8090`, exposes `/run` (success/exit_code/short_message), `/interval` (writes `/home/poadmin/inbox_interval.conf`), `/status`, `/logs` (default 100 lines), and wraps `run_po_cycle.sh`.
+- FACT: systemd templates updated at `automation/systemd/po-http-agent.service` and `.timer` (ExecStart uses `.venv`, timer fires every 300s). HUMAN ACTION: `sudo install -m 644 automation/systemd/po-http-agent.* /etc/systemd/system && sudo systemctl daemon-reload && sudo systemctl enable --now po-http-agent.service po-http-agent.timer` to run via systemd.

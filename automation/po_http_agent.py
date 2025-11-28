@@ -11,25 +11,18 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 
-# Configurable paths; defaults favour the GPU host but fall back to the repo that ships this file.
-DEFAULT_ROOT = Path("/home/poadmin/tools/prompt_orchestrator")
-THIS_DIR = Path(__file__).resolve().parent
-FALLBACK_ROOT = THIS_DIR.parent
-REPO_ROOT = Path(
-    os.environ.get("PO_REPO_ROOT", DEFAULT_ROOT if DEFAULT_ROOT.exists() else FALLBACK_ROOT)
-).resolve()
-RUNNER_PATH = Path(os.environ.get("PO_RUNNER_PATH", REPO_ROOT / "run_po_cycle.sh")).resolve()
-STATE_PATH = Path(
-    os.environ.get("PO_STATE_PATH", REPO_ROOT / "logs" / "run_po_cycle_state.json")
-).resolve()
-LOG_PATH = Path(os.environ.get("PO_LOG_PATH", REPO_ROOT / "logs" / "run_po_cycle.log")).resolve()
-INTERVAL_PATH = Path(os.environ.get("PO_INTERVAL_PATH", "/home/poadmin/inbox_interval.conf")).resolve()
-TAIL_LINES_DEFAULT = int(os.environ.get("PO_LOG_TAIL", "200"))
+# Fixed paths/port for the GPU host.
+REPO_ROOT = Path("/home/poadmin/tools/prompt_orchestrator").resolve()
+RUNNER_PATH = (REPO_ROOT / "run_po_cycle.sh").resolve()
+STATE_PATH = (REPO_ROOT / "logs" / "run_po_cycle_state.json").resolve()
+LOG_PATH = (REPO_ROOT / "logs" / "run_po_cycle.log").resolve()
+INTERVAL_PATH = Path("/home/poadmin/inbox_interval.conf").resolve()
+TAIL_LINES_DEFAULT = 100
 TAIL_LINES_MAX = 1000
-HOST = os.environ.get("PO_AGENT_HOST", "0.0.0.0")
-PORT = int(os.environ.get("PO_AGENT_PORT", "8081"))
+HOST = "127.0.0.1"
+PORT = 8090
 
-app = FastAPI(title="Prompt Orchestrator Cloud Agent", version="0.1.0")
+app = FastAPI(title="Prompt Orchestrator Cloud Agent", version="0.2.0")
 
 
 def utc_now() -> str:
@@ -86,7 +79,9 @@ def run_cycle(reason: Optional[str]) -> tuple[int, str, str, str, str, dict]:
     state = load_state()
     last_commit = state.get("last_commit", "unknown")
     last_message = state.get("last_message", "unknown")
-    return result.returncode, last_commit, last_message, result.stdout, result.stderr, state
+    status = state.get("status", "unknown")
+    short_message = f"status={status}, last_commit={last_commit}, last_message={last_message}"
+    return result.returncode, last_commit, short_message, result.stdout, result.stderr, state
 
 
 class RunRequest(BaseModel):
@@ -104,11 +99,12 @@ def health() -> dict:
 
 @app.post("/run")
 def trigger_run(payload: RunRequest) -> dict:
-    exit_code, last_commit, last_message, stdout, stderr, state = run_cycle(payload.reason)
+    exit_code, last_commit, short_message, stdout, stderr, state = run_cycle(payload.reason)
     response = {
+        "success": exit_code == 0,
         "exit_code": exit_code,
         "last_commit": last_commit,
-        "last_message": last_message,
+        "short_message": short_message,
         "state": state,
         "stdout": stdout,
         "stderr": stderr,
@@ -128,8 +124,13 @@ def set_interval(payload: IntervalRequest) -> dict:
 @app.get("/status")
 def status() -> dict:
     state = load_state()
+    last_run = state.get("last_run")
+    exit_code = state.get("exit_code")
+    status_text = state.get("status")
     return {
-        "state": state,
+        "last_run": last_run,
+        "exit_code": exit_code,
+        "status": status_text,
         "log_tail": tail_log(50),
         "log_path": str(LOG_PATH),
         "state_path": str(STATE_PATH),

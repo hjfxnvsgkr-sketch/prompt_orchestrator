@@ -41,6 +41,14 @@ These feed `jobs_worker.py` and the desktop worker control panel; leave unset if
 | `DEFAULT_AI_ENDPOINT` | Fallback endpoint for the default route. | `https://api.default.service/generate` |
 | `PO_WORKER_LOG` | Optional log file path for workers. | `logs/worker.log` |
 
+## OpenAI platform
+
+| Key | Description | Example |
+| --- | ----------- | ------- |
+| `OPENAI_API_KEY` | OpenAI API key from the dashboard. | `sk-proj-example` |
+| `OPENAI_ORG_ID` | Optional org ID when multiple orgs exist. | `org_123` |
+| `OPENAI_PROJECT` | Optional project ID to scope API calls. | `proj_123` |
+
 ## Licensing / Supabase
 
 | Key | Description | Example |

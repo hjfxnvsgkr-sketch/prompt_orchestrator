@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import Body, Depends, FastAPI, HTTPException, UploadFile, File
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -325,6 +326,16 @@ app.add_middleware(
 )
 
 
+class UpgradeRequiredError(Exception):
+    def __init__(self, feature: str) -> None:
+        super().__init__(feature)
+        self.feature = feature
+
+
+def _upgrade_required_response(feature: str) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"error": "upgrade_required", "feature": feature})
+
+
 async def _create_job(store: JobStore, payload: JobCreate) -> Job:
     prompt_text = payload.prompt.strip()
     if not prompt_text:
@@ -335,9 +346,9 @@ async def _create_job(store: JobStore, payload: JobCreate) -> Job:
         raise HTTPException(status_code=400, detail=f"Unsupported modality '{modality}'")
     plan = read_plan_from_env()
     if modality == "video" and not has_capability_video(plan):
-        raise HTTPException(status_code=403, detail="upgrade_required: video")
+        raise UpgradeRequiredError("video")
     if modality == "animation" and not has_capability_animation(plan):
-        raise HTTPException(status_code=403, detail="upgrade_required: animation")
+        raise UpgradeRequiredError("animation")
     route = route_for_modality(modality)
     job = Job(
         id=secrets.token_hex(8),
@@ -463,9 +474,12 @@ async def create_job(payload: object = Body(...), store: JobStore = Depends(get_
         raise HTTPException(status_code=400, detail=str(exc))
 
     created_jobs: List[Job] = []
-    for item in job_inputs:
-        job = await _create_job(store, item)
-        created_jobs.append(job)
+    try:
+        for item in job_inputs:
+            job = await _create_job(store, item)
+            created_jobs.append(job)
+    except UpgradeRequiredError as exc:
+        return _upgrade_required_response(exc.feature)
 
     responses = [JobResponse(**job.to_dict()) for job in created_jobs]
     if len(responses) == 1:
@@ -480,6 +494,8 @@ async def create_jobs_batch(payload: JobBatchCreate, store: JobStore = Depends(g
         for item in payload.jobs:
             for job_input in _normalize_job_input(item):
                 created_jobs.append(await _create_job(store, job_input))
+    except UpgradeRequiredError as exc:
+        return _upgrade_required_response(exc.feature)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     responses = [JobResponse(**job.to_dict()) for job in created_jobs]
@@ -498,11 +514,14 @@ async def upload_jobs_jsonl(
         raise HTTPException(status_code=400, detail=str(exc))
 
     created: List[Job] = []
-    for item in jobs:
-        if not item.submitter or item.submitter == "unknown":
-            item.submitter = default_submitter
-        job = await _create_job(store, item)
-        created.append(job)
+    try:
+        for item in jobs:
+            if not item.submitter or item.submitter == "unknown":
+                item.submitter = default_submitter
+            job = await _create_job(store, item)
+            created.append(job)
+    except UpgradeRequiredError as exc:
+        return _upgrade_required_response(exc.feature)
     responses = [JobResponse(**job.to_dict()) for job in created]
     return JobListResponse(job_ids=[job.id for job in created], jobs=responses)
 

@@ -9,6 +9,7 @@ import os
 from typing import Dict, List, Optional
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -150,6 +151,10 @@ def _job_to_response(job: Job, pipeline: PromptPipeline) -> JobResponse:
     )
 
 
+def _upgrade_required(feature: str) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"error": "upgrade_required", "feature": feature})
+
+
 async def _process_job(job: Job, queue: JobQueue, pipeline: PromptPipeline, manifest: ManifestWriter) -> None:
     try:
         result = pipeline.process(job, preset_name=job.preset)
@@ -188,9 +193,9 @@ async def create_jobs(
     for item in entries:
         modality = normalize_modality(item.modality, item.prompt)
         if modality == "video" and not has_capability_video(plan):
-            raise HTTPException(status_code=403, detail="upgrade_required: video")
+            return _upgrade_required("video")
         if modality == "animation" and not has_capability_animation(plan):
-            raise HTTPException(status_code=403, detail="upgrade_required: animation")
+            return _upgrade_required("animation")
         route = item.route or pipeline.route_for(modality)
         job = queue.enqueue(
             item.prompt,

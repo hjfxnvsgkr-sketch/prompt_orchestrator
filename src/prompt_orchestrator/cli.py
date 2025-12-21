@@ -65,18 +65,24 @@ def _iter_prompts(path: Path) -> Iterable[str]:
 def _upgrade_message(resp: requests.Response) -> Optional[str]:
     if resp.status_code not in (400, 403):
         return None
+    feature = None
     detail = None
     try:
         payload = resp.json()
         if isinstance(payload, dict):
+            if payload.get("error") == "upgrade_required":
+                feature = payload.get("feature") or "video/animation"
             detail = payload.get("detail") or payload.get("code") or payload.get("error")
+            if isinstance(detail, dict) and detail.get("error") == "upgrade_required":
+                feature = detail.get("feature") or "video/animation"
         else:
             detail = payload
     except ValueError:
         detail = resp.text
-    if isinstance(detail, str) and "upgrade_required" in detail:
-        capability = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
-        return f"Plan does not allow {capability}; this build is core-only."
+    if not feature and isinstance(detail, str) and "upgrade_required" in detail:
+        feature = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
+    if feature:
+        return f"Plan does not allow {feature}; requires Studio plan."
     return None
 
 
@@ -137,7 +143,15 @@ def send(
 
     for item in prompts:
         job = queue.enqueue(item, modality=modality, preset=preset, submitter=submitter, target_dir=target_dir, payload=payload_dict)
-        result = pipeline.process(job, preset_name=preset)
+        try:
+            result = pipeline.process(job, preset_name=preset)
+        except ValueError as exc:
+            message = str(exc)
+            if "upgrade_required" in message:
+                capability = message.split(":", 1)[-1].strip() if ":" in message else "video/animation"
+                typer.echo(f"Plan does not allow {capability}; requires Studio plan.")
+                raise typer.Exit(code=2)
+            raise
         queue.mark_complete(job.id, result_path=str(result.output_path))
         manifest.append(result.manifest_entry)
         typer.echo(f"{job.id}: {result.modality}/{result.route} -> {result.output_path}")

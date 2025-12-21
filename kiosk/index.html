@@ -905,19 +905,30 @@
       const response = await fetch(url, options);
       if (!response.ok) {
         let detail = "";
+        let feature = "";
         try {
           const payload = await response.json();
           if (payload && typeof payload === "object") {
+            if (payload.error === "upgrade_required") {
+              feature = payload.feature || "video/animation";
+            }
             detail = payload.detail || payload.code || payload.error || "";
+            if (payload.detail && typeof payload.detail === "object") {
+              if (payload.detail.error === "upgrade_required") {
+                feature = payload.detail.feature || "video/animation";
+              }
+            }
           } else if (payload) {
             detail = String(payload);
           }
         } catch (err) {
           detail = await response.text();
         }
-        if (detail && detail.includes("upgrade_required")) {
-          const capability = detail.split(":", 2)[1]?.trim() || "video/animation";
-          throw new Error(`Plan does not allow ${capability}; this build is core-only.`);
+        if (!feature && detail && detail.includes("upgrade_required")) {
+          feature = detail.split(":", 2)[1]?.trim() || "video/animation";
+        }
+        if (feature) {
+          throw new Error(`Plan does not allow ${feature}; requires Studio plan.`);
         }
         throw new Error(detail || response.statusText);
       }

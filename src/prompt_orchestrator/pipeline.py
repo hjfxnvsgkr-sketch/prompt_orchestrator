@@ -21,6 +21,7 @@ import anyio
 
 from . import LOG_DIR, SAMPLES_DIR
 from .classifier import detect_modality
+from .entitlements import read_plan_from_env, has_capability_animation, has_capability_video
 from .exporters import export_to_godot, export_to_unity
 from .providers import generate_stub_audio, render_image
 from .presets import Preset, PresetStore
@@ -94,6 +95,11 @@ class PromptPipeline:
     def process(self, job: "Job", preset_name: Optional[str] = None) -> PipelineResult:  # noqa: F821
         preset = self.preset_store.resolve(preset_name or job.preset or job.modality)
         modality = job.modality if job.modality not in (None, "", "auto") else self.classify(job.prompt)
+        plan = read_plan_from_env()
+        if modality == "video" and not has_capability_video(plan):
+            raise ValueError("upgrade_required: video")
+        if modality == "animation" and not has_capability_animation(plan):
+            raise ValueError("upgrade_required: animation")
         route = self.route_for(modality)
         if job.target_dir:
             try:

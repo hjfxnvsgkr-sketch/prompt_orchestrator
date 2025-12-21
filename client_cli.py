@@ -15,18 +15,24 @@ import requests
 def _upgrade_message(resp: requests.Response) -> Optional[str]:
     if resp.status_code not in (400, 403):
         return None
+    feature = None
     detail = None
     try:
         payload = resp.json()
         if isinstance(payload, dict):
+            if payload.get("error") == "upgrade_required":
+                feature = payload.get("feature") or "video/animation"
             detail = payload.get("detail") or payload.get("code") or payload.get("error")
+            if isinstance(detail, dict) and detail.get("error") == "upgrade_required":
+                feature = detail.get("feature") or "video/animation"
         else:
             detail = payload
     except ValueError:
         detail = resp.text
-    if isinstance(detail, str) and "upgrade_required" in detail:
-        capability = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
-        return f"Plan does not allow {capability}; this build is core-only."
+    if not feature and isinstance(detail, str) and "upgrade_required" in detail:
+        feature = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
+    if feature:
+        return f"Plan does not allow {feature}; requires Studio plan."
     return None
 
 

@@ -43,9 +43,9 @@ def has_capability(plan: str, capability: str) -> bool:
     if cap in ("visual", "audio"):
         return True
     if cap == "video":
-        return normalized_plan == PLAN_STUDIO or _allow_video_override()
+        return normalized_plan == PLAN_STUDIO
     if cap == "animation":
-        return normalized_plan == PLAN_STUDIO or _allow_animation_override()
+        return normalized_plan == PLAN_STUDIO
     return False
 
 

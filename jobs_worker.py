@@ -26,9 +26,11 @@ if str(SRC) not in sys.path:
 
 try:
     from tools.prompt_orchestrator.classifier import normalize_modality, route_for_modality
+    from tools.prompt_orchestrator.entitlements import read_plan_from_env, has_capability_animation, has_capability_video
     from tools.prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, render_audio, render_image
 except ImportError:
     from classifier import normalize_modality, route_for_modality
+    from prompt_orchestrator.entitlements import read_plan_from_env, has_capability_animation, has_capability_video
     from prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, render_audio, render_image
 
 API_TIMEOUT = 60
@@ -236,6 +238,15 @@ def process_job(
     route = str(job.get("route") or route_for_modality(modality))
     logger.info("Processing job %s (route=%s, modality=%s)", job_id, route, modality)
     target_dir = _resolve_output_dir(job)
+    plan = read_plan_from_env()
+    if modality == "video" and not has_capability_video(plan):
+        fail_job(base_url, worker_id, job_id, "upgrade_required: video", session=session)
+        logger.warning("Job %s blocked (video requires Studio plan).", job_id)
+        return
+    if modality == "animation" and not has_capability_animation(plan):
+        fail_job(base_url, worker_id, job_id, "upgrade_required: animation", session=session)
+        logger.warning("Job %s blocked (animation requires Studio plan).", job_id)
+        return
     try:
         if route == "image_orchestrator":
             result_path = anyio.run(render_image, prompt, job_id, target_dir, dry_run=dry_run)

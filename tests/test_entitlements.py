@@ -23,12 +23,12 @@ def test_default_core_plan(monkeypatch) -> None:
     assert not entitlements.has_capability(plan, "animation")
 
 
-def test_video_override_on_core(monkeypatch) -> None:
+def test_video_override_on_core_is_ignored(monkeypatch) -> None:
     monkeypatch.setenv("PO_PLAN", "core")
     monkeypatch.setenv("PO_ALLOW_VIDEO", "1")
     monkeypatch.delenv("PO_ALLOW_ANIMATION", raising=False)
     plan = entitlements.read_plan_from_env()
-    assert entitlements.has_capability_video(plan)
+    assert not entitlements.has_capability_video(plan)
     assert not entitlements.has_capability_animation(plan)
 
 

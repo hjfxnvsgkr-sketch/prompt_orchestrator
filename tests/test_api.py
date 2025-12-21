@@ -128,6 +128,7 @@ def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> Non
     monkeypatch.setenv("PO_PROCESS_MODE", "worker")
     monkeypatch.setenv("PO_PLAN", "core")
     monkeypatch.delenv("PO_ALLOW_VIDEO", raising=False)
+    monkeypatch.delenv("PO_ALLOW_ANIMATION", raising=False)
     queue = JobQueue(tmp_path / "queue.json")
     pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
     manifest = ManifestWriter(tmp_path / "manifests")
@@ -138,13 +139,44 @@ def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> Non
 
     client = TestClient(server.app)
     try:
+        visual = client.post("/jobs", json={"prompt": "Test visual", "modality": "visual"})
+        visual.raise_for_status()
+        audio = client.post("/jobs", json={"prompt": "Test audio", "modality": "audio"})
+        audio.raise_for_status()
+        baseline_count = len(queue.list())
+
         blocked = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
         assert blocked.status_code == 403
-        assert "upgrade_required" in blocked.json().get("detail", "")
+        assert blocked.json() == {"error": "upgrade_required", "feature": "video"}
+        assert len(queue.list()) == baseline_count
 
-        monkeypatch.setenv("PO_ALLOW_VIDEO", "1")
-        allowed = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
-        allowed.raise_for_status()
-        assert allowed.json()["modality"] == "video"
+        blocked_anim = client.post("/jobs", json={"prompt": "Test animation", "modality": "animation"})
+        assert blocked_anim.status_code == 403
+        assert blocked_anim.json() == {"error": "upgrade_required", "feature": "animation"}
+        assert len(queue.list()) == baseline_count
+    finally:
+        server.app.dependency_overrides = {}
+
+
+def test_video_animation_allowed_in_studio_plan(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PO_PROCESS_MODE", "worker")
+    monkeypatch.setenv("PO_PLAN", "studio")
+    queue = JobQueue(tmp_path / "queue.json")
+    pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
+    manifest = ManifestWriter(tmp_path / "manifests")
+
+    server.app.dependency_overrides[server.get_queue] = lambda: queue
+    server.app.dependency_overrides[server.get_pipeline] = lambda: pipeline
+    server.app.dependency_overrides[server.get_manifest] = lambda: manifest
+
+    client = TestClient(server.app)
+    try:
+        video = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
+        video.raise_for_status()
+        assert video.json()["modality"] == "video"
+
+        animation = client.post("/jobs", json={"prompt": "Test animation", "modality": "animation"})
+        animation.raise_for_status()
+        assert animation.json()["modality"] == "animation"
     finally:
         server.app.dependency_overrides = {}

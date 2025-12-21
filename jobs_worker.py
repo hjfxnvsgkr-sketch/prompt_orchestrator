@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 import requests
+import anyio
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
@@ -25,10 +26,10 @@ if str(SRC) not in sys.path:
 
 try:
     from tools.prompt_orchestrator.classifier import normalize_modality, route_for_modality
-    from tools.prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, generate_stub_image, render_audio, render_image
+    from tools.prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, render_audio, render_image
 except ImportError:
     from classifier import normalize_modality, route_for_modality
-    from prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, generate_stub_image, render_audio, render_image
+    from prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, render_audio, render_image
 
 API_TIMEOUT = 60
 DEFAULT_SLEEP = 3.0
@@ -237,13 +238,8 @@ def process_job(
     target_dir = _resolve_output_dir(job)
     try:
         if route == "image_orchestrator":
-            image_path = target_dir / "preview.png"
-            if dry_run:
-                generate_stub_image(prompt, image_path)
-                result = str(image_path)
-            else:
-                result_path = render_image(prompt, job_id, target_dir, provider_config)
-                result = str(result_path)
+            result_path = anyio.run(render_image, prompt, job_id, target_dir, dry_run=dry_run)
+            result = str(result_path)
         elif route == "audio_processing":
             audio_path = target_dir / "audio.mp3"
             if dry_run:
@@ -300,8 +296,6 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
 
     session = requests.Session()
     provider_config = ProviderConfig(
-        image_api_key=os.environ.get("IMAGE_API_KEY"),
-        image_endpoint=_get_env("IMAGE_API_ENDPOINT", "IMAGE_ENDPOINT", "DEFAULT_IMAGE_ENDPOINT"),
         audio_api_key=os.environ.get("AUDIO_API_KEY"),
         audio_endpoint=_get_env("AUDIO_API_ENDPOINT", "AUDIO_ENDPOINT", "DEFAULT_AUDIO_ENDPOINT"),
     )

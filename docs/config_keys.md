@@ -35,9 +35,11 @@ These power `jobs_worker.py`, `pipeline.py`, and the desktop Worker Control pane
 
 | Key | Description | Example |
 | --- | ----------- | ------- |
-| `IMAGE_API_KEY` | API key for your chosen image provider (JSON POST with a prompt). | `your-image-key` |
-| `IMAGE_API_ENDPOINT` | Image provider endpoint URL (returns binary or base64 in JSON). | `https://api.your-image-provider.example/v1/generate` |
-| `IMAGE_ENDPOINT` | Alias for `IMAGE_API_ENDPOINT` (desktop worker compatibility). | `https://api.your-image-provider.example/v1/generate` |
+| `OPENAI_API_KEY` | Default OpenAI key used for image generation when `IMAGE_API_KEY` is not set. | `sk-example` |
+| `IMAGE_API_KEY` | Image provider key from Worker Control (takes priority over `OPENAI_API_KEY`). | `your-image-key` |
+| `IMAGE_AI_ENDPOINT` | Image provider endpoint URL (OpenAI Images-style JSON; default is `https://api.openai.com/v1/images/generations`). | `https://api.your-image-provider.example/v1/generate` |
+| `IMAGE_API_ENDPOINT` | Legacy alias for `IMAGE_AI_ENDPOINT` (desktop worker compatibility). | `https://api.your-image-provider.example/v1/generate` |
+| `IMAGE_ENDPOINT` | Legacy alias for `IMAGE_AI_ENDPOINT`. | `https://api.your-image-provider.example/v1/generate` |
 | `DEFAULT_IMAGE_ENDPOINT` | Optional fallback image endpoint if the primary is missing. | `https://api.backup-image.example/v1/generate` |
 | `IMAGE_MODEL` | Preferred image model when calling the provider. | `gpt-image-1` |
 | `IMAGE_MODEL_FALLBACK` | Fallback image model if the primary request fails. | `dall-e-3` |
@@ -75,7 +77,7 @@ Use these as templates; any compatible provider can be swapped in.
 
 **OpenAI image + audio**
 ```bash
-export IMAGE_API_ENDPOINT="https://api.openai.com/v1/images/generations"
+export IMAGE_AI_ENDPOINT="https://api.openai.com/v1/images/generations"
 export IMAGE_API_KEY="$OPENAI_API_KEY"
 export AUDIO_API_ENDPOINT="https://api.openai.com/v1/audio/speech"
 export AUDIO_API_KEY="$OPENAI_API_KEY"

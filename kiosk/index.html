@@ -561,6 +561,7 @@
       imageApiKey: "",
       audioApiKey: "",
       imageEndpoint: "",
+      imageAiEndpoint: "",
       audioEndpoint: "",
       modalities: ["visual", "audio"],
     };
@@ -785,7 +786,9 @@
         const imageKey = document.getElementById("imageApiKey");
         if (imageKey) imageKey.value = worker.imageApiKey || "";
         const imageEndpoint = document.getElementById("imageEndpoint");
-        if (imageEndpoint) imageEndpoint.value = worker.imageEndpoint || workerDefaults.imageEndpoint;
+        if (imageEndpoint) {
+          imageEndpoint.value = worker.imageAiEndpoint || worker.imageEndpoint || workerDefaults.imageEndpoint;
+        }
         const audioKey = document.getElementById("audioApiKey");
         if (audioKey) audioKey.value = worker.audioApiKey || "";
         const audioEndpoint = document.getElementById("audioEndpoint");
@@ -833,6 +836,7 @@
         api_url: apiUrl,
         image_api_key: document.getElementById("imageApiKey").value || undefined,
         image_endpoint: document.getElementById("imageEndpoint").value || undefined,
+        image_ai_endpoint: document.getElementById("imageEndpoint").value || undefined,
         audio_api_key: document.getElementById("audioApiKey").value || undefined,
         audio_endpoint: document.getElementById("audioEndpoint").value || undefined,
         modalities: getSelectedModalities(),
@@ -845,6 +849,7 @@
         apiUrl: payload.api_url,
         imageApiKey: payload.image_api_key || "",
         imageEndpoint: payload.image_endpoint || "",
+        imageAiEndpoint: payload.image_ai_endpoint || "",
         audioApiKey: payload.audio_api_key || "",
         audioEndpoint: payload.audio_endpoint || "",
         modalities: getSelectedModalities(),

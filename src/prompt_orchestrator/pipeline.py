@@ -17,10 +17,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional
 
+import anyio
+
 from . import LOG_DIR, SAMPLES_DIR
 from .classifier import detect_modality
 from .exporters import export_to_godot, export_to_unity
-from .providers import generate_stub_audio, generate_stub_image
+from .providers import generate_stub_audio, render_image
 from .presets import Preset, PresetStore
 
 
@@ -93,15 +95,15 @@ class PromptPipeline:
         preset = self.preset_store.resolve(preset_name or job.preset or job.modality)
         modality = job.modality if job.modality not in (None, "", "auto") else self.classify(job.prompt)
         route = self.route_for(modality)
-        output_dir = self._ensure_output_dir(job.id)
-        if modality == "visual":
-            output_path = output_dir / "preview.png"
-            tint = preset.config.get("tint", "#3a86ff")
-            size = preset.config.get("target_size", (768, 768))
+        if job.target_dir:
             try:
-                generate_stub_image(job.prompt, output_path, tint=tint, size=tuple(size))  # type: ignore[arg-type]
+                output_dir = Path(job.target_dir)
             except Exception:
-                generate_stub_image(job.prompt, output_path)
+                output_dir = self._ensure_output_dir(job.id)
+        else:
+            output_dir = self._ensure_output_dir(job.id)
+        if modality == "visual":
+            output_path = anyio.run(render_image, job.prompt, job.id, output_dir)
         elif modality == "audio":
             output_path = output_dir / "audio_stub.txt"
             generate_stub_audio(job.prompt, output_path)

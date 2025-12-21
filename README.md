@@ -144,7 +144,7 @@ pip install -r requirements.txt
 
 # Environment variables (examples; set your real keys)
 export IMAGE_API_KEY=<YOUR_IMAGE_API_KEY>
-export IMAGE_API_ENDPOINT="https://api.your-image-provider.example/v1/generate"
+export IMAGE_AI_ENDPOINT="https://api.your-image-provider.example/v1/generate"
 export AUDIO_API_KEY=<YOUR_AUDIO_API_KEY>
 export AUDIO_API_ENDPOINT="https://api.your-tts.example/v1/speech"
 export DEFAULT_AI_KEY=<OPTIONAL_FALLBACK_KEY>
@@ -160,7 +160,7 @@ python3 tools/prompt_orchestrator/jobs_worker.py \
 
 Use `--dry-run` to exercise the queue without hitting external APIs. Jobs route via the `route` field:
 
-- `image_orchestrator` → `send_to_image_ai` (IMAGE_API_KEY, IMAGE_API_ENDPOINT)
+- `image_orchestrator` → `send_to_image_ai` (IMAGE_API_KEY, IMAGE_AI_ENDPOINT)
 - `audio_processing` → `send_to_audio_ai` (AUDIO_API_KEY, AUDIO_API_ENDPOINT)
 - Unknown/`default` → `send_to_default_ai` (DEFAULT_AI_KEY, DEFAULT_AI_ENDPOINT)
 
@@ -187,7 +187,7 @@ The worker is single-threaded so prompts are dispatched in the order they are cl
 
 Inside the macOS `.app` (pywebview):
 - Set your API URL in the top right and save it.
-- In “Worker Control” paste your image provider API key + endpoint and your audio/text-to-speech provider API key + endpoint, then click “Save & Start Worker.” This launches `jobs_worker.py` with those env vars and routes visual/audio jobs to the chosen services. OpenAI/ElevenLabs can be used as examples, but any JSON POST image or TTS API works.
+- In “Worker Control” paste your image provider API key + endpoint and your audio/text-to-speech provider API key + endpoint, then click “Save & Start Worker.” This launches `jobs_worker.py` with those env vars and routes visual/audio jobs to the chosen services. If the image key is missing, the app falls back to local stub previews. OpenAI/ElevenLabs can be used as examples, but any JSON POST image or TTS API works.
 
 ### Classifier self-test
 

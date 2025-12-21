@@ -9,11 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional
 
+import httpx
 import requests
 from PIL import Image, ImageDraw, ImageFont
+from pydantic import BaseModel
 
 logger = logging.getLogger("prompt_orchestrator.providers")
 API_TIMEOUT = int(os.getenv("PO_API_TIMEOUT", "60"))
+DEFAULT_IMAGE_ENDPOINT = "https://api.openai.com/v1/images/generations"
 
 
 @dataclass
@@ -24,9 +27,25 @@ class ProviderConfig:
     audio_endpoint: Optional[str] = None
 
 
-def generate_stub_image(prompt: str, out_path: Path, *, tint: str = "#3a86ff", size: tuple[int, int] = (768, 768)) -> None:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    image = Image.new("RGB", size, color=tint)
+class ImageProviderConfig(BaseModel):
+    api_key: Optional[str] = None
+    endpoint: Optional[str] = None
+    timeout: float = 60.0
+
+
+def load_image_provider_config_from_env() -> ImageProviderConfig:
+    api_key = os.getenv("IMAGE_API_KEY") or os.getenv("OPENAI_API_KEY")
+    endpoint = os.getenv("IMAGE_AI_ENDPOINT") or os.getenv("IMAGE_API_ENDPOINT") or os.getenv("IMAGE_ENDPOINT")
+    if not endpoint:
+        endpoint = DEFAULT_IMAGE_ENDPOINT
+    timeout = float(os.getenv("IMAGE_API_TIMEOUT", os.getenv("PO_API_TIMEOUT", "60")))
+    return ImageProviderConfig(api_key=api_key, endpoint=endpoint, timeout=timeout)
+
+
+def generate_stub_image(prompt: str, job_id: str, target_dir: Path) -> Path:
+    target_dir.mkdir(parents=True, exist_ok=True)
+    out_path = target_dir / "preview.png"
+    image = Image.new("RGB", (768, 768), color="#3a86ff")
     draw = ImageDraw.Draw(image)
     try:
         font = ImageFont.truetype("Arial", 16)
@@ -34,6 +53,7 @@ def generate_stub_image(prompt: str, out_path: Path, *, tint: str = "#3a86ff", s
         font = ImageFont.load_default()
     draw.text((12, 12), prompt[:200], fill="white", font=font)
     image.save(out_path)
+    return out_path
 
 
 def generate_stub_audio(prompt: str, out_path: Path) -> None:
@@ -91,51 +111,47 @@ def _resolve_endpoint(config_value: Optional[str], *env_keys: str) -> Optional[s
     return None
 
 
-def render_image(prompt: str, job_id: str, target_dir: Path, config: ProviderConfig) -> Path:
-    out_path = target_dir / "preview.png"
-    api_key = config.image_api_key or os.getenv("IMAGE_API_KEY")
-    endpoint = _resolve_endpoint(config.image_endpoint, "IMAGE_API_ENDPOINT", "IMAGE_ENDPOINT", "DEFAULT_IMAGE_ENDPOINT")
-    if not api_key or not endpoint:
-        _write_error(target_dir, "Image provider not configured; falling back to stub.")
-        generate_stub_image(prompt, out_path)
-        return out_path
-    try:
-        headers = {"Content-Type": "application/json"}
-        headers["Authorization"] = f"Bearer {api_key}"
+async def render_image(prompt: str, job_id: str, target_dir: Path, dry_run: bool = False) -> Path:
+    config = load_image_provider_config_from_env()
+    if dry_run or not config.api_key:
+        return generate_stub_image(prompt, job_id, target_dir)
+    endpoint = config.endpoint or DEFAULT_IMAGE_ENDPOINT
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {config.api_key}"}
+    payload: Dict[str, object] = {"prompt": prompt, "n": 1, "size": "1024x1024"}
 
-        # Primary attempt: gpt-image-1 (no response_format to avoid 400 on some orgs)
-        primary_model = os.getenv("IMAGE_MODEL", "gpt-image-1")
-        payload: Dict[str, object] = {
-            "model": primary_model,
-            "prompt": prompt,
-            "size": os.getenv("IMAGE_SIZE", "1024x1024"),
-        }
-        try:
-            resp = _post_json(endpoint, headers, payload)
-            content = _extract_bytes(resp)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_bytes(content)
-            return out_path
-        except requests.HTTPError as exc:
-            logger.warning("Primary image request failed (%s). Will try fallback model.", exc)
-            # Fallback to DALL-E if available
-            fallback_model = os.getenv("IMAGE_MODEL_FALLBACK", "dall-e-3")
-            fallback_payload = {
-                "model": fallback_model,
-                "prompt": prompt,
-                "size": os.getenv("IMAGE_SIZE", "1024x1024"),
-                "response_format": "b64_json",
-            }
-            resp = _post_json(endpoint, headers, fallback_payload)
-            content = _extract_bytes(resp)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_bytes(content)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    out_path = target_dir / "preview.png"
+
+    try:
+        async with httpx.AsyncClient(timeout=config.timeout) as client:
+            response = await client.post(endpoint, headers=headers, json=payload)
+            response.raise_for_status()
+            data = response.json()
+            image_bytes = None
+
+            if isinstance(data, dict):
+                items = data.get("data")
+                if isinstance(items, list) and items:
+                    first = items[0]
+                    if isinstance(first, dict):
+                        b64_value = first.get("b64_json")
+                        url_value = first.get("url")
+                        if b64_value:
+                            image_bytes = base64.b64decode(b64_value)
+                        elif url_value:
+                            download = await client.get(url_value)
+                            download.raise_for_status()
+                            image_bytes = download.content
+
+            if not image_bytes:
+                raise ValueError("Image provider response missing data[0].b64_json or data[0].url")
+
+            out_path.write_bytes(image_bytes)
             return out_path
     except Exception as exc:  # noqa: BLE001
         logger.warning("Image provider failed (%s); falling back to stub.", exc)
         _write_error(target_dir, f"Image provider failed: {exc}")
-        generate_stub_image(prompt, out_path)
-        return out_path
+        return generate_stub_image(prompt, job_id, target_dir)
 
 
 def render_audio(prompt: str, job_id: str, target_dir: Path, config: ProviderConfig) -> Path:

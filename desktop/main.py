@@ -100,6 +100,7 @@ class WorkerAPI:
         api_url=None,
         image_api_key: Optional[str] = None,
         image_endpoint: Optional[str] = None,
+        image_ai_endpoint: Optional[str] = None,
         audio_api_key: Optional[str] = None,
         audio_endpoint: Optional[str] = None,
         modalities: Optional[List[str]] = None,
@@ -111,6 +112,7 @@ class WorkerAPI:
             api_url = payload.get("api_url")
             image_api_key = payload.get("image_api_key", image_api_key)
             image_endpoint = payload.get("image_endpoint", image_endpoint)
+            image_ai_endpoint = payload.get("image_ai_endpoint", image_ai_endpoint)
             audio_api_key = payload.get("audio_api_key", audio_api_key)
             audio_endpoint = payload.get("audio_endpoint", audio_endpoint)
             modalities = payload.get("modalities", modalities)
@@ -154,9 +156,11 @@ class WorkerAPI:
         env = dict(**os.environ)  # type: ignore[name-defined]
         if image_api_key:
             env["IMAGE_API_KEY"] = image_api_key
-        if image_endpoint:
-            env["IMAGE_ENDPOINT"] = image_endpoint
-            env.setdefault("IMAGE_API_ENDPOINT", image_endpoint)
+        resolved_image_endpoint = image_ai_endpoint or image_endpoint
+        if resolved_image_endpoint:
+            env["IMAGE_AI_ENDPOINT"] = resolved_image_endpoint
+            env.setdefault("IMAGE_API_ENDPOINT", resolved_image_endpoint)
+            env.setdefault("IMAGE_ENDPOINT", resolved_image_endpoint)
         if audio_api_key:
             env["AUDIO_API_KEY"] = audio_api_key
         if audio_endpoint:

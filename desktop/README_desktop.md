@@ -5,7 +5,7 @@ Current macOS bundle version: 0.0.9 (build 0.0.10). `build_app.sh` now pins Pyth
 
 ## Environment
 
-- Shared runtime (desktop, CLI, kiosk): set `PO_BACKEND_URL` (and optional `PO_API_KEY`) plus worker connectors `IMAGE_API_KEY`/`IMAGE_API_ENDPOINT` and `AUDIO_API_KEY`/`AUDIO_API_ENDPOINT` (optional `DEFAULT_AI_KEY`/`DEFAULT_AI_ENDPOINT`) when you want local jobs to call external providers. `IMAGE_ENDPOINT`/`AUDIO_ENDPOINT` remain supported as aliases. See `docs/config_keys.md` for the full list.
+- Shared runtime (desktop, CLI, kiosk): set `PO_BACKEND_URL` (and optional `PO_API_KEY`) plus worker connectors `IMAGE_API_KEY`/`IMAGE_AI_ENDPOINT` and `AUDIO_API_KEY`/`AUDIO_API_ENDPOINT` (optional `DEFAULT_AI_KEY`/`DEFAULT_AI_ENDPOINT`) when you want local jobs to call external providers. `IMAGE_API_ENDPOINT`/`IMAGE_ENDPOINT` and `AUDIO_ENDPOINT` remain supported as aliases. See `docs/config_keys.md` for the full list.
 - macOS signing/notarization: export `CODESIGN_IDENTITY` (and optional `CODESIGN_ENTITLEMENTS`) plus `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, `NOTARY_APP_SPECIFIC_PW`. Real values live under `~/secure_env/production.env`; the packaging scripts read them from the shell.
 - Windows signing: `desktop/package_windows.ps1` reads `WINDOWS_CERT_PFX_PATH` + the password env named by `WINDOWS_CERT_PASSWORD_ENV` (e.g., `WINDOWS_CERT_PASSWORD`). Legacy `WINDOWS_PFX_PATH`/`WINDOWS_PFX_PASSWORD` remain a fallback. A template `.env.windows.example` at the repo root carries demo values you can copy to `desktop/dist/windows/PromptOrchestrator/.env` or embed via `-EmbedEnv`.
 - Diagnostics (opt-in): set `PO_TELEMETRY_ENABLED=1` to allow `/telemetry` writes, optionally override `PO_TELEMETRY_LOG` (defaults to `~/Downloads/PromptOrchestrator/telemetry.log`). The kiosk toggle only posts non-secret event names/counts when enabled.
@@ -64,7 +64,7 @@ The app starts the FastAPI server in the background and opens the kiosk UI insid
 - In “Worker Control”:
   - API URL: point to your running backend (set your own host; use `http://localhost:8060` if you are running the bundled backend locally).
   - Modalities: Visual + Audio are enabled by default; Video + Animation are visible but locked in the core plan.
-  - Image API Key / Image Endpoint: the credentials and POST endpoint for your chosen image provider. No defaults are baked into the bundle.
+  - Image API Key / Image Endpoint: the credentials and POST endpoint for your chosen image provider. If set, visual prompts will generate real images; otherwise a local stub preview is written.
   - Audio API Key / Audio Endpoint: the credentials and POST endpoint for your chosen text-to-speech provider.
 - “Save & Start Worker” saves the settings and starts the worker; outputs land under `~/Downloads/PromptOrchestrator/output/<job_id>/`.
 - “Stop Worker” stops the background worker.

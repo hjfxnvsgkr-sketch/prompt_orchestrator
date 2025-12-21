@@ -978,3 +978,5 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-21 20:10] [ROLE DesktopCoordinator] > Implemented v2 core/studio entitlement scaffolding, gated video/animation, updated docs and manifest.
 [2025-12-21 20:25] [ROLE DesktopCoordinator] > Ran pytest (entitlements/classifier/api) + desktop smoke test; all passed.
 [2025-12-21 20:46] [ROLE DesktopCoordinator] > Normalized v2 tree (providers, samples, packaging/docs); kept runtime artifacts untracked for later cleanup.
+[2025-12-21 21:04] [ROLE DesktopCoordinator] > Ran pytest (entitlements/classifier/api) + smoke_test_backend; build_app.sh completed successfully.
+[2025-12-21 21:48] [ROLE DesktopCoordinator] > Wired visual pipeline to real image provider (env-based) with stub fallback; Worker Control now sends IMAGE_API_KEY/IMAGE_AI_ENDPOINT via env.

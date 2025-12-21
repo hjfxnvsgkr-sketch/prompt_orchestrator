@@ -336,7 +336,7 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 - DECISION: Runtime data/log/presets/samples default to `~/Downloads/PromptOrchestrator` via PO_DATA_ROOT/PO_LOG_DIR/PO_SAMPLES_DIR to avoid /Applications write permissions; packaged app should be run from user-writable location if /Applications copy fails.
 
 ## 2025-12-10T08:10Z Desktop Coordinator
-- FACT: Provider endpoints now read `IMAGE_API_ENDPOINT`/`AUDIO_API_ENDPOINT` (aliases: `IMAGE_ENDPOINT`/`AUDIO_ENDPOINT`), with optional `DEFAULT_IMAGE_ENDPOINT`/`DEFAULT_AUDIO_ENDPOINT` fallbacks; `PO_API_TIMEOUT` governs provider HTTP timeouts. Worker Control exports both endpoint env names when launching the bundled worker.
+- FACT: Provider endpoints read `IMAGE_AI_ENDPOINT`/`IMAGE_API_ENDPOINT` and `AUDIO_API_ENDPOINT` (aliases: `IMAGE_ENDPOINT`/`AUDIO_ENDPOINT`); provider calls require both key + endpoint (no default image endpoint). `PO_API_TIMEOUT` governs provider HTTP timeouts. Worker Control exports endpoint env names when launching the bundled worker.
 - FACT: Default runtime paths stay under `~/Downloads/PromptOrchestrator` (output/logs/samples/data); `scripts/clean_samples.sh` now wipes the Downloads output/logs alongside legacy `samples/` paths so resets align with the packaged app defaults.
 
 ## 2025-12-17 Desktop Coordinator

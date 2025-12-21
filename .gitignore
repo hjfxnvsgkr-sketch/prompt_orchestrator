@@ -42,3 +42,6 @@ logs/
 
 # Kiosk backup files (ignore)
 kiosk/index.backup-*.html
+
+# Local notes
+PROJECT_TOOLS.md

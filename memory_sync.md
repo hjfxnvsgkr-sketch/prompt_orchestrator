@@ -203,6 +203,11 @@ tests remain in-progress pending verification.
 FACT: The current macOS build is a one-time purchase covering visual + audio; video/animation are not included in the core license.
 FACT: Backend now has a simple plan/entitlement layer (PO_PLAN, PO_ALLOW_VIDEO, PO_ALLOW_ANIMATION) used to gate video/animation modalities.
 DECISION: Video and animation workloads will only be available to users on a separate plan; core customers retain lifetime access to visual and audio.
+
+## 2025-12-21T18:46Z Desktop Coordinator
+FACT: providers.py is the canonical shared provider helper module under src/prompt_orchestrator; sample manifests are tracked as jobs_manifest.json/csv and replace example_manifest.*.
+FACT: Runtime artifacts (queue_state_windows.json, kiosk/index.backup-*.html, local logs) remain intentionally untracked.
+DECISION: v2 uses the providers module and jobs_manifest.* format as the baseline for future video/animation provider integrations.
 - FACT: Windows client lives under `windows/` (README, docs, codex_status_windows.md, app/PromptOrchestrator.App + PromptOrchestrator.Core). WinUI 3/WPF UI uses backend APIs only; no Stripe/Resend secrets on client.
 - FACT: Production config for Windows stays at `~/secure_env/prompt_orchestrator/windows/appsettings.Production.json`; repo carries templates only (e.g., api.local.properties.example).
 

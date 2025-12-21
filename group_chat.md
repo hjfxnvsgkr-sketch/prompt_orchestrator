@@ -977,3 +977,4 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-19 13:58] [ROLE Desktop Coordinator] > Prepped next build UX: kiosk gains Quickstart tile, diagnostics toggle, job stats counters, and local “Recent & Presets”; backend adds opt-in /telemetry logging (PO_TELEMETRY_ENABLED=1, log at ~/Downloads/PromptOrchestrator/telemetry.log). Docs/config_keys updated.
 [2025-12-21 20:10] [ROLE DesktopCoordinator] > Implemented v2 core/studio entitlement scaffolding, gated video/animation, updated docs and manifest.
 [2025-12-21 20:25] [ROLE DesktopCoordinator] > Ran pytest (entitlements/classifier/api) + desktop smoke test; all passed.
+[2025-12-21 20:46] [ROLE DesktopCoordinator] > Normalized v2 tree (providers, samples, packaging/docs); kept runtime artifacts untracked for later cleanup.

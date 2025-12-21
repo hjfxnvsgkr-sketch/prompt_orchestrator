@@ -67,12 +67,12 @@ The app needs an internet connection to send prompts to model providers and to s
 
 ### How do I contact support?
 
-- Support portal: https://support.example.com  
-- Email: support@example.com
+- Support portal: https://metacortexstudio.app/support  
+- Email: support@metacortexstudio.app
 
 ## Privacy quick summary
 
-For full details see the dedicated privacy policy: https://example.com/privacy
+For full details see the dedicated privacy policy: https://metacortexstudio.app/privacy *(confirm live before publishing)*
 
 - We collect only the minimum account and billing data we need (for example email address, plan information).
 - Card data is processed by Stripe and never stored in the desktop app.

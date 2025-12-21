@@ -5,6 +5,8 @@ This AGENTS file describes how Codex should work on the Prompt Orchestrator **de
 The project lives under `~/tools/prompt_orchestrator` and is a Python desktop app (PyWebView + PyInstaller) that packages a “Prompt Orchestrator” console for creators.  
 The macOS app is already shipping; Windows packaging is being added and aligned with the same release pipeline.
 
+Autoload note: Codex terminals do not auto-read this file; when a new terminal starts in this repo, explicitly tell it to open `AGENTS.md` or pass along the key rules.
+
 ---
 
 ## 1. Language & Communication

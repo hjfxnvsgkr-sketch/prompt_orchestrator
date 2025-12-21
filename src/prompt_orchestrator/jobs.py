@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
 from . import LOG_DIR, SAMPLES_DIR
+from .classifier import normalize_modality
 
 
 class JobStatus(str, Enum):
@@ -27,8 +28,10 @@ class Job:
     id: str
     prompt: str
     modality: str
+    route: Optional[str]
     preset: Optional[str]
     submitter: str
+    assignee: Optional[str]
     target_dir: Optional[str]
     payload: Dict[str, object]
     status: JobStatus
@@ -44,12 +47,16 @@ class Job:
 
     @classmethod
     def from_dict(cls, payload: Dict[str, object]) -> "Job":
+        prompt = str(payload["prompt"])
+        raw_modality = payload.get("modality", "auto")
         return cls(
             id=str(payload["id"]),
-            prompt=str(payload["prompt"]),
-            modality=str(payload.get("modality", "auto")),
+            prompt=prompt,
+            modality=normalize_modality(str(raw_modality), prompt),
+            route=payload.get("route"),
             preset=payload.get("preset"),
             submitter=str(payload.get("submitter", "unknown")),
+            assignee=payload.get("assignee"),
             target_dir=payload.get("target_dir"),
             payload=payload.get("payload", {}) or {},
             status=JobStatus(payload.get("status", "queued")),
@@ -92,17 +99,21 @@ class JobQueue:
         self,
         prompt: str,
         modality: str = "auto",
+        route: Optional[str] = None,
         preset: Optional[str] = None,
         submitter: str = "cli",
         target_dir: Optional[str] = None,
         payload: Optional[Dict[str, object]] = None,
     ) -> Job:
+        normalized_modality = normalize_modality(modality, prompt)
         job = Job(
             id=uuid.uuid4().hex[:12],
             prompt=prompt.strip(),
-            modality=modality or "auto",
+            modality=normalized_modality,
+            route=route,
             preset=preset,
             submitter=submitter,
+            assignee=None,
             target_dir=target_dir,
             payload=payload or {},
             status=JobStatus.queued,
@@ -131,35 +142,45 @@ class JobQueue:
                 raise KeyError(job_id)
             return job
 
-    def claim(self) -> Optional[Job]:
+    def claim(self, worker_id: str, modalities: Optional[List[str]] = None, routes: Optional[List[str]] = None) -> Optional[Job]:
         with self._lock:
             for job_id in self._order:
                 job = self._jobs[job_id]
-                if job.status == JobStatus.queued:
-                    job.status = JobStatus.in_progress
-                    job.updated_at = time.time()
-                    self._persist()
-                    return job
+                if job.status != JobStatus.queued:
+                    continue
+                if modalities and job.modality not in modalities:
+                    continue
+                if routes and job.route and job.route not in routes:
+                    continue
+                job.status = JobStatus.in_progress
+                job.assignee = worker_id
+                job.updated_at = time.time()
+                self._persist()
+                return job
         return None
 
-    def mark_complete(self, job_id: str, result_path: Optional[str] = None) -> Job:
+    def mark_complete(self, job_id: str, worker_id: Optional[str] = None, result_path: Optional[str] = None) -> Job:
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
                 raise KeyError(job_id)
             job.status = JobStatus.completed
+            if worker_id:
+                job.assignee = worker_id
             job.result_path = result_path
             job.error = None
             job.updated_at = time.time()
             self._persist()
             return job
 
-    def mark_failed(self, job_id: str, error: str) -> Job:
+    def mark_failed(self, job_id: str, worker_id: Optional[str], error: str) -> Job:
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
                 raise KeyError(job_id)
             job.status = JobStatus.failed
+            if worker_id:
+                job.assignee = worker_id
             job.error = error
             job.updated_at = time.time()
             self._persist()
@@ -226,7 +247,8 @@ class WatchFolder:
             text = path.read_text(encoding="utf-8").strip()
             if not text:
                 continue
-            job = self.queue.enqueue(text, modality=modality, preset=preset, submitter="watch-folder")
+            normalized_modality = normalize_modality(modality, text)
+            job = self.queue.enqueue(text, modality=normalized_modality, preset=preset, submitter="watch-folder")
             self.seen.add(path)
             if self.on_enqueued:
                 try:

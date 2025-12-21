@@ -5,18 +5,23 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from typing import Dict, List, Optional
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from . import ROOT
+from pathlib import Path
+from . import ROOT, DATA_DIR
+from .classifier import normalize_modality
+from .entitlements import read_plan_from_env, has_capability_animation, has_capability_video
 from .jobs import Job, JobQueue, JobStatus, ManifestWriter
 from .pipeline import PromptPipeline
 from .presets import PresetStore
 
-STATE_PATH = ROOT / "data" / "queue_state_windows.json"
+# Use writable queue path; default to Downloads/PromptOrchestrator/data/queue_state.json
+STATE_PATH = Path(os.environ.get("PO_QUEUE_PATH", DATA_DIR / "queue_state.json"))
 
 
 def get_queue() -> JobQueue:
@@ -38,6 +43,7 @@ class JobCreate(BaseModel):
     submitter: str = "api"
     target_dir: Optional[str] = None
     payload: Dict[str, object] = Field(default_factory=dict)
+    route: Optional[str] = None
 
 
 class JobResponse(BaseModel):
@@ -47,6 +53,7 @@ class JobResponse(BaseModel):
     route: str
     preset: Optional[str]
     submitter: str
+    assignee: Optional[str]
     target_dir: Optional[str]
     status: str
     result_path: Optional[str] = None
@@ -57,6 +64,30 @@ class JobResponse(BaseModel):
 class JobListResponse(BaseModel):
     job_ids: List[str]
     jobs: List[JobResponse]
+
+
+class ClaimRequest(BaseModel):
+    worker_id: str
+    modalities: Optional[List[str]] = None
+    routes: Optional[List[str]] = None
+
+
+class CompletionPayload(BaseModel):
+    worker_id: str
+    result_path: Optional[str] = None
+
+
+class FailurePayload(BaseModel):
+    worker_id: str
+    error: str
+
+
+class StatsResponse(BaseModel):
+    totals: Dict[str, int]
+    queued: Dict[str, int]
+    in_progress: Dict[str, int]
+    completed: Dict[str, int]
+    failed: Dict[str, int]
 
 
 app = FastAPI(title="Prompt Orchestrator Windows API")
@@ -81,7 +112,18 @@ def _normalize_input(payload: object) -> List[JobCreate]:
             raise ValueError("Each job requires a prompt string.")
         lines = [line.strip() for line in prompt.splitlines() if line.strip()]
         prompts = lines if len(lines) > 1 else [prompt.strip()]
-        return [JobCreate(prompt=prompt_text, modality=payload.get("modality"), preset=payload.get("preset"), submitter=payload.get("submitter", "api"), target_dir=payload.get("target_dir"), payload=payload.get("payload", {})) for prompt_text in prompts]
+        return [
+            JobCreate(
+                prompt=prompt_text,
+                modality=payload.get("modality"),
+                preset=payload.get("preset"),
+                submitter=payload.get("submitter", "api"),
+                target_dir=payload.get("target_dir"),
+                payload=payload.get("payload", {}),
+                route=payload.get("route"),
+            )
+            for prompt_text in prompts
+        ]
     if isinstance(payload, str):
         lines = [line.strip() for line in payload.splitlines() if line.strip()]
         prompts = lines if len(lines) > 1 else [payload.strip()]
@@ -90,8 +132,8 @@ def _normalize_input(payload: object) -> List[JobCreate]:
 
 
 def _job_to_response(job: Job, pipeline: PromptPipeline) -> JobResponse:
-    modality = job.modality or pipeline.classify(job.prompt)
-    route = pipeline.route_for(modality)
+    modality = normalize_modality(job.modality, job.prompt)
+    route = job.route or pipeline.route_for(modality)
     return JobResponse(
         id=job.id,
         prompt=job.prompt,
@@ -99,6 +141,7 @@ def _job_to_response(job: Job, pipeline: PromptPipeline) -> JobResponse:
         route=route,
         preset=job.preset,
         submitter=job.submitter,
+        assignee=job.assignee,
         target_dir=job.target_dir,
         status=job.status.value,
         result_path=job.result_path,
@@ -113,7 +156,12 @@ async def _process_job(job: Job, queue: JobQueue, pipeline: PromptPipeline, mani
         queue.mark_complete(job.id, result_path=str(result.output_path))
         manifest.append(result.manifest_entry)
     except Exception as exc:  # noqa: BLE001
-        queue.mark_failed(job.id, error=str(exc))
+        queue.mark_failed(job.id, worker_id=None, error=str(exc))
+
+
+@app.get("/")
+async def root() -> Dict[str, str]:
+    return {"status": "ok", "message": "Prompt Orchestrator backend is running", "health": "/health"}
 
 
 @app.get("/health")
@@ -129,24 +177,32 @@ async def create_jobs(
     pipeline: PromptPipeline = Depends(get_pipeline),
     manifest: ManifestWriter = Depends(get_manifest),
 ):
+    process_mode = os.getenv("PO_PROCESS_MODE", "pipeline").lower()
     try:
         entries = _normalize_input(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
     created: List[JobResponse] = []
+    plan = read_plan_from_env()
     for item in entries:
-        modality = item.modality or pipeline.classify(item.prompt)
+        modality = normalize_modality(item.modality, item.prompt)
+        if modality == "video" and not has_capability_video(plan):
+            raise HTTPException(status_code=403, detail="upgrade_required: video")
+        if modality == "animation" and not has_capability_animation(plan):
+            raise HTTPException(status_code=403, detail="upgrade_required: animation")
+        route = item.route or pipeline.route_for(modality)
         job = queue.enqueue(
             item.prompt,
             modality=modality,
+            route=route,
             preset=item.preset,
             submitter=item.submitter,
             target_dir=item.target_dir,
             payload=item.payload,
         )
-        # Process asynchronously so the API returns quickly.
-        background_tasks.add_task(_process_job, job, queue, pipeline, manifest)
+        if process_mode == "pipeline":
+            background_tasks.add_task(_process_job, job, queue, pipeline, manifest)
         created.append(_job_to_response(job, pipeline))
 
     if len(created) == 1:
@@ -183,6 +239,52 @@ async def retry_job(
         raise HTTPException(status_code=404, detail="Job not found")
     background_tasks.add_task(_process_job, job, queue, pipeline, manifest)
     return _job_to_response(job, pipeline)
+
+
+@app.post("/jobs/claim", response_model=Optional[JobResponse])
+async def claim_job(payload: ClaimRequest, queue: JobQueue = Depends(get_queue), pipeline: PromptPipeline = Depends(get_pipeline)) -> Optional[JobResponse]:
+    job = queue.claim(payload.worker_id, modalities=payload.modalities, routes=payload.routes)
+    return _job_to_response(job, pipeline) if job else None
+
+
+@app.post("/jobs/{job_id}/complete", response_model=JobResponse)
+async def complete_job(job_id: str, payload: CompletionPayload, queue: JobQueue = Depends(get_queue), pipeline: PromptPipeline = Depends(get_pipeline)) -> JobResponse:
+    try:
+        job = queue.get(job_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status != JobStatus.in_progress:
+        raise HTTPException(status_code=400, detail="Job not in progress")
+    updated = queue.mark_complete(job_id, worker_id=payload.worker_id, result_path=payload.result_path)
+    return _job_to_response(updated, pipeline)
+
+
+@app.post("/jobs/{job_id}/fail", response_model=JobResponse)
+async def fail_job(job_id: str, payload: FailurePayload, queue: JobQueue = Depends(get_queue), pipeline: PromptPipeline = Depends(get_pipeline)) -> JobResponse:
+    try:
+        job = queue.get(job_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status != JobStatus.in_progress:
+        raise HTTPException(status_code=400, detail="Job not in progress")
+    updated = queue.mark_failed(job_id, worker_id=payload.worker_id, error=payload.error)
+    return _job_to_response(updated, pipeline)
+
+
+@app.get("/stats", response_model=StatsResponse)
+async def stats(queue: JobQueue = Depends(get_queue)) -> StatsResponse:
+    jobs = queue.list()
+    totals = {status.value: 0 for status in JobStatus}
+    modality_totals: Dict[str, Dict[str, int]] = {}
+    for job in jobs:
+        totals[job.status.value] += 1
+        modality_totals.setdefault(job.modality, {status.value: 0 for status in JobStatus})
+        modality_totals[job.modality][job.status.value] += 1
+    queued = {m: counts[JobStatus.queued.value] for m, counts in modality_totals.items()}
+    in_progress = {m: counts[JobStatus.in_progress.value] for m, counts in modality_totals.items()}
+    completed = {m: counts[JobStatus.completed.value] for m, counts in modality_totals.items()}
+    failed = {m: counts[JobStatus.failed.value] for m, counts in modality_totals.items()}
+    return StatsResponse(totals=totals, queued=queued, in_progress=in_progress, completed=completed, failed=failed)
 
 
 def main() -> None:

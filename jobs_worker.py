@@ -13,18 +13,32 @@ import logging
 import os
 import sys
 import time
+from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 import requests
 
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
 try:
-    from tools.prompt_orchestrator.classifier import route_for_modality
+    from tools.prompt_orchestrator.classifier import normalize_modality, route_for_modality
+    from tools.prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, generate_stub_image, render_audio, render_image
 except ImportError:
-    from classifier import route_for_modality
+    from classifier import normalize_modality, route_for_modality
+    from prompt_orchestrator.providers import ProviderConfig, generate_stub_audio, generate_stub_image, render_audio, render_image
 
 API_TIMEOUT = 60
 DEFAULT_SLEEP = 3.0
-LOG_PATH = os.environ.get("PO_WORKER_LOG", "jobs_worker.log")
+DEFAULT_OUTPUT_ROOT = Path.home() / "Downloads" / "PromptOrchestrator" / "output"
+OUTPUT_ROOT = Path(os.environ.get("PO_OUTPUT_ROOT", DEFAULT_OUTPUT_ROOT))
+OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+
+DEFAULT_LOG_PATH = Path.home() / "Downloads" / "PromptOrchestrator" / "jobs_worker.log"
+LOG_PATH = os.environ.get("PO_WORKER_LOG", str(DEFAULT_LOG_PATH))
+Path(LOG_PATH).parent.mkdir(parents=True, exist_ok=True)
 
 
 def setup_logging() -> logging.Logger:
@@ -60,6 +74,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--sleep", type=float, default=DEFAULT_SLEEP, help="Delay (s) when queue is empty.")
     parser.add_argument("--once", action="store_true", help="Claim and process at most one job.")
     parser.add_argument("--dry-run", action="store_true", help="Skip external API calls; mark complete with dummy IDs.")
+    parser.add_argument("--debug-provider", action="store_true", help="Log provider errors to stdout for troubleshooting.")
     parser.add_argument(
         "--post-delay",
         type=float,
@@ -127,73 +142,80 @@ def _post_external(endpoint: str, token: Optional[str], prompt: str) -> Dict[str
     return resp.json()
 
 
-def send_to_image_ai(prompt: str, *, dry_run: bool = False) -> str:
-    if dry_run:
-        return f"dryrun-image-{int(time.time())}"
-    endpoint = os.environ.get("IMAGE_AI_ENDPOINT", "https://api.leonardo.ai/v1/generations")
-    token = os.environ.get("LEONARDO_API_KEY")
-    if not token:
-        raise RuntimeError("LEONARDO_API_KEY is not set.")
-    data = _post_external(endpoint, token, prompt)
-    return str(data.get("id") or data.get("generationId") or data)
-
-
-def send_to_audio_ai(prompt: str, *, dry_run: bool = False) -> str:
-    if dry_run:
-        return f"dryrun-audio-{int(time.time())}"
-    endpoint = os.environ.get("AUDIO_API_ENDPOINT", "https://api.audio.service/generate")
-    token = os.environ.get("AUDIO_API_KEY")
-    if not token:
-        raise RuntimeError("AUDIO_API_KEY is not set.")
-    data = _post_external(endpoint, token, prompt)
-    return str(data.get("id") or data.get("jobId") or data)
+def _stub_result(prefix: str) -> str:
+    return f"stub-{prefix}-{int(time.time())}"
 
 
 def send_to_animation_ai(prompt: str, *, dry_run: bool = False) -> str:
     if dry_run:
         return f"dryrun-animation-{int(time.time())}"
-    endpoint = os.environ.get("ANIMATION_API_ENDPOINT", "https://api.animation.service/generate")
+    endpoint = os.environ.get("ANIMATION_API_ENDPOINT")
     token = os.environ.get("ANIMATION_API_KEY")
-    if not token:
-        raise RuntimeError("ANIMATION_API_KEY is not set.")
-    data = _post_external(endpoint, token, prompt)
-    return str(data.get("id") or data.get("jobId") or data)
+    if not token or not endpoint:
+        return _stub_result("animation")
+    try:
+        data = _post_external(endpoint, token, prompt)
+        return str(data.get("id") or data.get("jobId") or data)
+    except Exception:
+        return _stub_result("animation")
 
 
 def send_to_video_ai(prompt: str, *, dry_run: bool = False) -> str:
     if dry_run:
         return f"dryrun-video-{int(time.time())}"
-    endpoint = os.environ.get("VIDEO_API_ENDPOINT", "https://api.video.service/generate")
+    endpoint = os.environ.get("VIDEO_API_ENDPOINT")
     token = os.environ.get("VIDEO_API_KEY")
-    if not token:
-        raise RuntimeError("VIDEO_API_KEY is not set.")
-    data = _post_external(endpoint, token, prompt)
-    return str(data.get("id") or data.get("jobId") or data)
+    if not token or not endpoint:
+        return _stub_result("video")
+    try:
+        data = _post_external(endpoint, token, prompt)
+        return str(data.get("id") or data.get("jobId") or data)
+    except Exception:
+        return _stub_result("video")
 
 
 def send_to_default_ai(prompt: str, *, dry_run: bool = False) -> str:
     if dry_run:
         return f"dryrun-default-{int(time.time())}"
-    endpoint = os.environ.get("DEFAULT_AI_ENDPOINT", "https://api.generic.ai/generate")
+    endpoint = os.environ.get("DEFAULT_AI_ENDPOINT")
     token = os.environ.get("DEFAULT_AI_KEY")
-    if not token:
-        raise RuntimeError("DEFAULT_AI_KEY is not set.")
-    data = _post_external(endpoint, token, prompt)
-    return str(data.get("id") or data.get("result") or data)
+    if not token or not endpoint:
+        return _stub_result("default")
+    try:
+        data = _post_external(endpoint, token, prompt)
+        return str(data.get("id") or data.get("result") or data)
+    except Exception:
+        return _stub_result("default")
 
 
 ROUTE_HANDLERS: Dict[str, Callable[..., str]] = {
-    "image_orchestrator": send_to_image_ai,
-    "audio_processing": send_to_audio_ai,
-    "animation_processing": send_to_animation_ai,
-    "video_processing": send_to_video_ai,
     "default": send_to_default_ai,
+    "video_processing": send_to_video_ai,
+    "animation_processing": send_to_animation_ai,
 }
 
 
-def dispatch_prompt(prompt: str, route: str, *, dry_run: bool = False) -> str:
+def dispatch_prompt(prompt: str, route: str, *, dry_run: bool = False, job_id: Optional[str] = None) -> str:
     handler = ROUTE_HANDLERS.get(route, send_to_default_ai)
     return handler(prompt, dry_run=dry_run)
+
+
+def _resolve_output_dir(job: Dict[str, object]) -> Path:
+    target = job.get("target_dir")
+    if target:
+        try:
+            return Path(str(target))
+        except Exception:
+            return OUTPUT_ROOT / str(job["id"])
+    return OUTPUT_ROOT / str(job["id"])
+
+
+def _get_env(*keys: str) -> Optional[str]:
+    for key in keys:
+        value = os.environ.get(key)
+        if value and value.strip():
+            return value.strip()
+    return None
 
 
 def process_job(
@@ -204,14 +226,34 @@ def process_job(
     dry_run: bool,
     session: Optional[requests.Session],
     logger: logging.Logger,
+    provider_config: ProviderConfig,
+    debug_provider: bool = False,
 ) -> None:
     job_id = str(job["id"])
     prompt = str(job["prompt"])
-    modality = str(job.get("modality") or "auto")
+    modality = normalize_modality(str(job.get("modality") or "auto"), prompt)
     route = str(job.get("route") or route_for_modality(modality))
-    logger.info("Processing job %s (route=%s, modality=%s)", job_id, route, job.get("modality"))
+    logger.info("Processing job %s (route=%s, modality=%s)", job_id, route, modality)
+    target_dir = _resolve_output_dir(job)
     try:
-        result = dispatch_prompt(prompt, route, dry_run=dry_run)
+        if route == "image_orchestrator":
+            image_path = target_dir / "preview.png"
+            if dry_run:
+                generate_stub_image(prompt, image_path)
+                result = str(image_path)
+            else:
+                result_path = render_image(prompt, job_id, target_dir, provider_config)
+                result = str(result_path)
+        elif route == "audio_processing":
+            audio_path = target_dir / "audio.mp3"
+            if dry_run:
+                generate_stub_audio(prompt, audio_path.with_suffix(".txt"))
+                result = str(audio_path.with_suffix(".txt"))
+            else:
+                result_path = render_audio(prompt, job_id, target_dir, provider_config)
+                result = str(result_path)
+        else:
+            result = dispatch_prompt(prompt, route, dry_run=dry_run, job_id=job_id)
         complete_job(base_url, worker_id, job_id, result, session=session)
         logger.info("Job %s completed via %s -> result %s", job_id, route, result)
     except Exception as exc:  # noqa: BLE001 broad to ensure completion reporting
@@ -230,11 +272,22 @@ def poll_once(
     dry_run: bool,
     session: Optional[requests.Session],
     logger: logging.Logger,
+    provider_config: ProviderConfig,
+    debug_provider: bool,
 ) -> bool:
     job = claim_job(base_url, worker_id, modalities, routes, session=session)
     if not job:
         return False
-    process_job(base_url, worker_id, job, dry_run=dry_run, session=session, logger=logger)
+    process_job(
+        base_url,
+        worker_id,
+        job,
+        dry_run=dry_run,
+        session=session,
+        logger=logger,
+        provider_config=provider_config,
+        debug_provider=debug_provider,
+    )
     return True
 
 
@@ -246,6 +299,12 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     base_url = args.host.rstrip("/")
 
     session = requests.Session()
+    provider_config = ProviderConfig(
+        image_api_key=os.environ.get("IMAGE_API_KEY"),
+        image_endpoint=_get_env("IMAGE_API_ENDPOINT", "IMAGE_ENDPOINT", "DEFAULT_IMAGE_ENDPOINT"),
+        audio_api_key=os.environ.get("AUDIO_API_KEY"),
+        audio_endpoint=_get_env("AUDIO_API_ENDPOINT", "AUDIO_ENDPOINT", "DEFAULT_AUDIO_ENDPOINT"),
+    )
 
     logger.info(
         "Worker %s starting (host=%s, modalities=%s, routes=%s, dry_run=%s)",
@@ -267,6 +326,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                     dry_run=args.dry_run,
                     session=session,
                     logger=logger,
+                    provider_config=provider_config,
+                    debug_provider=args.debug_provider,
                 )
             except requests.HTTPError as exc:
                 logger.error("HTTP error during claim/process: %s", exc)

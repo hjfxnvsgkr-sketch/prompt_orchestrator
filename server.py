@@ -29,10 +29,21 @@ except ImportError:
     # Allows running server.py directly without python -m / uvicorn module path.
     from classifier import SUPPORTED_MODALITIES, classify_prompt, route_for_modality
 
+try:
+    from prompt_orchestrator.entitlements import read_plan_from_env, has_capability_animation, has_capability_video
+except Exception:
+    from entitlements import read_plan_from_env, has_capability_animation, has_capability_video
+
 SUPPORTED_ROUTES = tuple(sorted({route_for_modality(mod) for mod in SUPPORTED_MODALITIES}))
 
 APP_ROOT = Path(__file__).resolve().parent
-DATA_FILE = APP_ROOT / "queue_state.json"
+# Persist queue state in a user-writable location to avoid read-only app bundle issues.
+DEFAULT_DATA_FILE = Path.home() / "Downloads" / "PromptOrchestrator" / "queue_state.json"
+DATA_FILE = Path(os.environ.get("PO_QUEUE_PATH", DEFAULT_DATA_FILE))
+DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+DEFAULT_TELEMETRY_LOG = Path.home() / "Downloads" / "PromptOrchestrator" / "telemetry.log"
+TELEMETRY_LOG = Path(os.environ.get("PO_TELEMETRY_LOG", DEFAULT_TELEMETRY_LOG))
+TELEMETRY_ENABLED = os.environ.get("PO_TELEMETRY_ENABLED", "0") == "1"
 
 def _app_version() -> Optional[str]:
     env_version = os.getenv("PROMPT_ORCHESTRATOR_VERSION")
@@ -210,6 +221,25 @@ class JobStore:
         tmp.replace(self._path)
 
 
+def _write_telemetry(entry: TelemetryPayload) -> None:
+    if not TELEMETRY_ENABLED:
+        return
+    TELEMETRY_LOG.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "ts": entry.ts or now_ts(),
+        "event": entry.event,
+        "payload": entry.payload,
+        "source": entry.source or "desktop",
+        "version": entry.version or _app_version(),
+    }
+    try:
+        with TELEMETRY_LOG.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except Exception:
+        # Telemetry failures should not crash the app; swallow silently.
+        pass
+
+
 class JobCreate(BaseModel):
     prompt: str
     modality: Optional[str] = None
@@ -255,6 +285,14 @@ class CompletionPayload(BaseModel):
     notes: Optional[str] = None
 
 
+class TelemetryPayload(BaseModel):
+    event: str
+    payload: Dict[str, object] = Field(default_factory=dict)
+    ts: Optional[float] = None
+    source: Optional[str] = None
+    version: Optional[str] = None
+
+
 class FailurePayload(BaseModel):
     worker_id: str
     error: str
@@ -295,6 +333,11 @@ async def _create_job(store: JobStore, payload: JobCreate) -> Job:
     modality = modality_input or classify_prompt(prompt_text)
     if modality not in SUPPORTED_MODALITIES:
         raise HTTPException(status_code=400, detail=f"Unsupported modality '{modality}'")
+    plan = read_plan_from_env()
+    if modality == "video" and not has_capability_video(plan):
+        raise HTTPException(status_code=403, detail="upgrade_required: video")
+    if modality == "animation" and not has_capability_animation(plan):
+        raise HTTPException(status_code=403, detail="upgrade_required: animation")
     route = route_for_modality(modality)
     job = Job(
         id=secrets.token_hex(8),
@@ -402,6 +445,14 @@ async def health() -> Dict[str, str]:
     if version:
         payload["version"] = version
     return payload
+
+
+@app.post("/telemetry")
+async def telemetry(payload: TelemetryPayload) -> Dict[str, str]:
+    if not TELEMETRY_ENABLED:
+        return {"status": "disabled"}
+    _write_telemetry(payload)
+    return {"status": "ok"}
 
 
 @app.post("/jobs", response_model=JobResponse | JobListResponse)

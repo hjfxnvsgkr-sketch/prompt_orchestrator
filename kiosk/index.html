@@ -24,14 +24,12 @@
       align-items: center;
       justify-content: space-between;
     }
-    main {
-      flex: 1;
-      padding: 0 0 24px;
-    }
+    html, body { overflow-x: hidden; }
+    main { flex: 1; padding: 0 0 24px; }
     .kiosk-layout {
-      max-width: 1220px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 24px 16px;
+      padding: 24px 24px 48px;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -69,8 +67,8 @@
       gap: 12px;
     }
     .kiosk-subgrid {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 12px;
     }
     .prompt-details-grid {
@@ -82,7 +80,12 @@
     .submit-wrapper {
       display: flex;
       justify-content: flex-start;
-      align-items: center;
+      align-items: stretch;
+    }
+    .submit-wrapper button {
+      width: 100%;
+      height: 100%;
+      min-height: 44px;
     }
     .kiosk-subcard {
       background: rgba(5, 10, 20, 0.45);
@@ -134,6 +137,54 @@
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 10px;
       align-items: end;
+    }
+    .worker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px 16px;
+    }
+    .worker-grid .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .modality-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 6px 10px;
+    }
+    .modality-options label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 0.85rem;
+      opacity: 0.9;
+    }
+    .modality-options input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+    .locked-option {
+      opacity: 0.45;
+    }
+    .worker-control input[type="text"],
+    .worker-control input[type="password"],
+    .worker-control input[type="url"] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .worker-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    @media (min-width: 1100px) {
+      .kiosk-subgrid {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      }
     }
     .help-text {
       font-size: 0.85rem;
@@ -200,6 +251,85 @@
       opacity: 0.6;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(79, 70, 229, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.85rem;
+      color: #e0e7ff;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .stat-card {
+      background: rgba(5, 10, 20, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-value {
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+    .stat-label {
+      font-size: 0.85rem;
+      opacity: 0.75;
+    }
+    .quickstart-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+    }
+    .inline-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mini-help {
+      font-size: 0.8rem;
+      opacity: 0.7;
+      margin: 0;
+    }
+    .recent-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .recent-item {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(5, 10, 20, 0.45);
+      display: grid;
+      gap: 6px;
+    }
+    .recent-meta {
+      font-size: 0.8rem;
+      opacity: 0.7;
+    }
+    .recent-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     @media (min-width: 960px) {
       .kiosk-row {
         display: flex;
@@ -218,15 +348,43 @@
       <h1 style="margin: 0; font-size: 1.3rem;">Prompt Orchestrator</h1>
       <div id="status"></div>
     </div>
-    <div>
-      API URL:
-      <input id="apiUrl" value="http://localhost:8060" style="width: 240px;" />
-      <button onclick="saveSettings()">Save</button>
-    </div>
   </header>
 
   <main>
     <div class="kiosk-layout">
+      <div class="kiosk-row">
+        <section class="kiosk-card kiosk-column" id="onboardingCard">
+          <div class="kiosk-card-header">
+            <h2>Quickstart</h2>
+            <div class="inline-actions">
+              <span class="pill">New release prep</span>
+              <button class="button-secondary" style="padding: 8px 10px;" onclick="dismissOnboarding()">Dismiss</button>
+            </div>
+          </div>
+          <div class="kiosk-card-body">
+            <ul class="quickstart-list">
+              <li>1) Set API URL + (optional) API key in Worker Control.</li>
+              <li>2) Add Image/Audio provider keys if you want real outputs (otherwise stub mode).</li>
+              <li>3) Paste prompts below; each line is one job. Watch queue stats for progress.</li>
+            </ul>
+            <p class="help-text" style="margin: 8px 0 0;">Onboarding shows once per machine. Re-enable anytime via localStorage reset.</p>
+          </div>
+        </section>
+        <section class="kiosk-card kiosk-column">
+          <div class="kiosk-card-header">
+            <h2>Diagnostics</h2>
+          </div>
+          <div class="kiosk-card-body">
+            <div class="toggle-row">
+              <label for="telemetryToggle" style="margin: 0;">Enable diagnostics (opt-in)</label>
+              <input type="checkbox" id="telemetryToggle" />
+            </div>
+            <p id="telemetryStatus" class="help-text">Diagnostics disabled. Toggle on to log worker/start/submit events.</p>
+            <p class="mini-help">Events post to the backend /telemetry endpoint (when set) and also stay in-memory for this session. No API keys are sent.</p>
+          </div>
+        </section>
+      </div>
+
       <div class="kiosk-row">
         <section class="kiosk-card kiosk-column">
           <div class="kiosk-card-header">
@@ -238,7 +396,7 @@
               <textarea
                 id="promptText"
                 rows="8"
-                placeholder="Paste one or many prompts here…"
+                placeholder="Each line is one prompt. Use new lines between prompts."
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
@@ -254,9 +412,10 @@
                   <option value="">Auto</option>
                   <option value="visual">Visual</option>
                   <option value="audio">Audio</option>
-                  <option value="animation">Animation</option>
-                  <option value="video">Video</option>
+                  <option value="animation" disabled>Animation (coming soon)</option>
+                  <option value="video" disabled>Video (coming soon)</option>
                 </select>
+                <p id="promptGateNote" class="help-text">Video &amp; animation require the Studio plan (coming soon).</p>
               </div>
               <div>
                 <label for="promptSubmitter">Submitter</label>
@@ -271,23 +430,6 @@
               </div>
             </div>
 
-            <div class="kiosk-subcard" style="margin-top: 8px;">
-              <div class="kiosk-subtitle">Upload JSON/JSONL (optional)</div>
-              <p class="help-text" style="margin: 0 0 8px;">Each line or array item must include a prompt field or raw text.</p>
-              <div class="kiosk-form-grid">
-                <div>
-                  <label for="uploadSubmitter">Default Submitter</label>
-                  <input id="uploadSubmitter" placeholder="Uploader name" />
-                </div>
-                <div>
-                  <label for="uploadFile">File</label>
-                  <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
-                    <input type="file" id="uploadFile" accept=".jsonl,.json,.txt" style="flex:1;" />
-                    <button onclick="uploadJsonl()">Upload</button>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -296,61 +438,59 @@
             <h2>Worker Control</h2>
           </div>
           <div class="kiosk-card-body">
-            <div class="kiosk-form-grid">
-              <div>
+            <div class="worker-grid">
+              <div class="field">
                 <label for="workerApiUrl">API URL</label>
-                <input id="workerApiUrl" placeholder="http://localhost:8060" />
+                <input id="workerApiUrl" placeholder="Enter your API URL" />
               </div>
-              <div>
-                <label for="workerId">Worker ID</label>
-                <input id="workerId" placeholder="desktop-worker" />
+              <div class="field">
+                <label>Modalities</label>
+                <div class="modality-options">
+                  <label><input type="checkbox" id="modalityVisual" checked /> Visual</label>
+                  <label><input type="checkbox" id="modalityAudio" checked /> Audio</label>
+                  <label class="locked-option"><input type="checkbox" id="modalityAnimation" disabled /> Animation</label>
+                  <label class="locked-option"><input type="checkbox" id="modalityVideo" disabled /> Video</label>
+                </div>
+                <p id="modalityGateNote" class="help-text">Video &amp; animation require the Studio plan (coming soon).</p>
               </div>
-              <div>
-                <label for="workerModalities">Modalities (comma)</label>
-                <input id="workerModalities" placeholder="visual,audio,animation,video" />
-              </div>
-              <div>
+              <div class="field">
                 <label for="imageApiKey">Image API Key</label>
-                <input id="imageApiKey" placeholder="Image API key (hidden)" />
+                <input id="imageApiKey" type="password" placeholder="Image API key (hidden)" autocomplete="off" />
               </div>
-              <div>
-                <label for="imageEndpoint">Image Endpoint (optional)</label>
-                <input id="imageEndpoint" placeholder="" />
+              <div class="field">
+                <label for="imageEndpoint">Image Endpoint</label>
+                <input id="imageEndpoint" placeholder="Enter your image endpoint" />
               </div>
-              <div>
+              <div class="field">
                 <label for="audioApiKey">Audio API Key</label>
-                <input id="audioApiKey" placeholder="Audio API key (optional)" />
+                <input id="audioApiKey" type="password" placeholder="Audio API key (hidden)" autocomplete="off" />
               </div>
-              <div>
-                <label for="audioEndpoint">Audio Endpoint (optional)</label>
-                <input id="audioEndpoint" placeholder="" />
-              </div>
-              <div>
-                <label for="animationApiKey">Animation API Key</label>
-                <input id="animationApiKey" placeholder="Animation API key (optional)" />
-              </div>
-              <div>
-                <label for="animationEndpoint">Animation Endpoint (optional)</label>
-                <input id="animationEndpoint" placeholder="" />
-              </div>
-              <div>
-                <label for="videoApiKey">Video API Key</label>
-                <input id="videoApiKey" placeholder="Video API key (optional)" />
-              </div>
-              <div>
-                <label for="videoEndpoint">Video Endpoint (optional)</label>
-                <input id="videoEndpoint" placeholder="" />
+              <div class="field">
+                <label for="audioEndpoint">Audio Endpoint</label>
+                <input id="audioEndpoint" placeholder="Enter your audio endpoint" />
               </div>
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button onclick="startWorker()">Save & Start Worker</button>
+            <div class="worker-actions">
+              <button onclick="saveWorkerSettings()">Save Worker</button>
+              <button onclick="saveWorkerAndStart()">Save &amp; Start Worker</button>
               <button class="button-secondary" onclick="stopWorker()">Stop Worker</button>
             </div>
-            <div class="help-text warning">Desktop app dışında worker başlatılamaz.</div>
-            <div id="workerStatus" class="help-text"></div>
           </div>
         </section>
       </div>
+
+      <section class="kiosk-card">
+        <div class="kiosk-card-header">
+          <h2>Recent & Presets</h2>
+          <div class="inline-actions">
+            <button class="button-secondary" onclick="clearRecentPrompts()">Clear</button>
+          </div>
+        </div>
+        <div class="kiosk-card-body">
+          <ul id="recentPrompts" class="recent-list"></ul>
+          <p class="help-text" style="margin: 4px 0 0;">We keep your last few submissions locally so you can re-run quickly.</p>
+        </div>
+      </section>
 
       <section class="kiosk-card">
         <div class="kiosk-card-header">
@@ -379,6 +519,7 @@
             <button onclick="refreshJobs()">Refresh</button>
           </div>
         </div>
+        <div id="jobStats" class="stats-grid"></div>
         <div class="jobs-table-wrapper">
           <table>
             <thead>
@@ -399,48 +540,270 @@
     </div>
   </main>
 
-  <footer>Codex Prompt Orchestrator Kiosk — macOS offline friendly</footer>
+  <footer>Prompt Orchestrator Kiosk — desktop helper</footer>
 
   <script>
     const statusEl = document.getElementById("status");
     const jobsTable = document.getElementById("jobsTable");
-    const apiInput = document.getElementById("apiUrl");
+    const workerApiInput = document.getElementById("workerApiUrl");
+    const promptSubmitterInput = document.getElementById("promptSubmitter");
     const storageKey = "codex-orchestrator-settings";
     const workerStorageKey = "codex-orchestrator-worker";
-    const workerStatus = document.getElementById("workerStatus");
+    const onboardingStorageKey = "po-onboarding-dismissed";
+    const telemetryStorageKey = "po-telemetry-opt-in";
+    const recentPromptsKey = "po-recent-prompts";
+    const defaultApiUrl = ""; // User supplies their own host; leave blank to avoid auto-fill.
+    const jobStatsEl = document.getElementById("jobStats");
+    const telemetryToggle = document.getElementById("telemetryToggle");
+    let telemetryOptIn = false;
+    const workerDefaults = {
+      apiUrl: defaultApiUrl,
+      imageApiKey: "",
+      audioApiKey: "",
+      imageEndpoint: "",
+      audioEndpoint: "",
+      modalities: ["visual", "audio"],
+    };
+    let entitlementsState = {
+      plan: "core",
+      allow_video: false,
+      allow_animation: false,
+      capabilities: { visual: true, audio: true, video: false, animation: false },
+    };
+
+    function applySecretMask() {
+      const imageKey = document.getElementById("imageApiKey");
+      const audioKey = document.getElementById("audioApiKey");
+      if (imageKey) imageKey.type = "password";
+      if (audioKey) audioKey.type = "password";
+    }
+
+    function applyModalitySelection(modalities) {
+      const normalized = Array.isArray(modalities)
+        ? modalities.map((m) => String(m).trim().toLowerCase()).filter(Boolean)
+        : [];
+      const selected = normalized.length ? normalized : workerDefaults.modalities.slice();
+      const visual = document.getElementById("modalityVisual");
+      const audio = document.getElementById("modalityAudio");
+      const animation = document.getElementById("modalityAnimation");
+      const video = document.getElementById("modalityVideo");
+      if (visual) visual.checked = selected.includes("visual");
+      if (audio) audio.checked = selected.includes("audio");
+      if (animation) animation.checked = selected.includes("animation");
+      if (video) video.checked = selected.includes("video");
+    }
+
+    function getSelectedModalities() {
+      const selected = [];
+      if (document.getElementById("modalityVisual")?.checked) selected.push("visual");
+      if (document.getElementById("modalityAudio")?.checked) selected.push("audio");
+      if (document.getElementById("modalityAnimation")?.checked) selected.push("animation");
+      if (document.getElementById("modalityVideo")?.checked) selected.push("video");
+      if (!selected.length) {
+        return workerDefaults.modalities.slice();
+      }
+      return selected;
+    }
+
+    function updateModalityGateUI() {
+      const videoAllowed = !!entitlementsState?.capabilities?.video;
+      const animationAllowed = !!entitlementsState?.capabilities?.animation;
+      const noteText = videoAllowed || animationAllowed
+        ? "Video & animation enabled for this plan."
+        : "Video & animation require the Studio plan (coming soon).";
+
+      const gateNote = document.getElementById("modalityGateNote");
+      if (gateNote) gateNote.textContent = noteText;
+      const promptNote = document.getElementById("promptGateNote");
+      if (promptNote) promptNote.textContent = noteText;
+
+      const videoCheckbox = document.getElementById("modalityVideo");
+      const animationCheckbox = document.getElementById("modalityAnimation");
+      if (videoCheckbox) {
+        videoCheckbox.disabled = !videoAllowed;
+        if (!videoAllowed) videoCheckbox.checked = false;
+        const label = videoCheckbox.closest("label");
+        if (label) label.classList.toggle("locked-option", !videoAllowed);
+      }
+      if (animationCheckbox) {
+        animationCheckbox.disabled = !animationAllowed;
+        if (!animationAllowed) animationCheckbox.checked = false;
+        const label = animationCheckbox.closest("label");
+        if (label) label.classList.toggle("locked-option", !animationAllowed);
+      }
+
+      const promptType = document.getElementById("promptType");
+      if (promptType) {
+        const videoOption = promptType.querySelector('option[value="video"]');
+        const animationOption = promptType.querySelector('option[value="animation"]');
+        if (videoOption) videoOption.disabled = !videoAllowed;
+        if (animationOption) animationOption.disabled = !animationAllowed;
+      }
+    }
+
+    async function loadEntitlements() {
+      try {
+        if (window.pywebview?.api?.get_entitlements) {
+          const data = await window.pywebview.api.get_entitlements();
+          if (data && typeof data === "object") {
+            entitlementsState = { ...entitlementsState, ...data };
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to load entitlements", err);
+      }
+      updateModalityGateUI();
+    }
+
+    function renderOnboarding() {
+      const dismissed = localStorage.getItem(onboardingStorageKey) === "1";
+      const card = document.getElementById("onboardingCard");
+      if (!card) return;
+      card.style.display = dismissed ? "none" : "block";
+    }
+
+    function dismissOnboarding() {
+      localStorage.setItem(onboardingStorageKey, "1");
+      renderOnboarding();
+      setStatus("Onboarding dismissed for this machine.", "success");
+    }
+
+    function toggleTelemetry(enabled) {
+      telemetryOptIn = !!enabled;
+      if (telemetryToggle) telemetryToggle.checked = telemetryOptIn;
+      localStorage.setItem(telemetryStorageKey, telemetryOptIn ? "1" : "0");
+      updateTelemetryStatus(telemetryOptIn ? "Diagnostics enabled (opt-in)." : "Diagnostics disabled.");
+    }
+
+    function updateTelemetryStatus(text) {
+      const el = document.getElementById("telemetryStatus");
+      if (el) el.textContent = text;
+    }
+
+    async function logEvent(eventName, payload = {}) {
+      if (!telemetryOptIn) return;
+      try {
+        const base = getApiBase();
+        if (!base) return;
+        const body = { event: eventName, payload, ts: Date.now() / 1000 };
+        const response = await fetch(`${base.replace(/\/$/, "")}/telemetry`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        let detail = null;
+        try {
+          detail = await response.json();
+        } catch (err) {
+          detail = null;
+        }
+        if (detail?.status === "disabled") {
+          updateTelemetryStatus("Diagnostics disabled on server (set PO_TELEMETRY_ENABLED=1).");
+          return;
+        }
+        updateTelemetryStatus(`Logged ${eventName} at ${new Date().toLocaleTimeString()}.`);
+      } catch (err) {
+        console.warn("Telemetry send failed", err);
+        updateTelemetryStatus("Telemetry failed (backend not ready).");
+      }
+    }
+
+    function getRecentPrompts() {
+      try {
+        return JSON.parse(localStorage.getItem(recentPromptsKey) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function renderRecentPrompts() {
+      const list = document.getElementById("recentPrompts");
+      if (!list) return;
+      const items = getRecentPrompts();
+      list.innerHTML = "";
+      if (!items.length) {
+        list.innerHTML = '<li class="help-text">No recent prompts yet.</li>';
+        return;
+      }
+      items.forEach((item, idx) => {
+        const li = document.createElement("li");
+        li.className = "recent-item";
+        const excerpt = item.text.slice(0, 140).replace(/\n/g, " • ");
+        li.innerHTML = `
+          <div>${excerpt}</div>
+          <div class="recent-meta">${new Date(item.ts).toLocaleString()}</div>
+          <div class="recent-actions">
+            <button class="button-secondary" onclick="applyRecentPrompt(${idx})">Fill prompt</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function recordRecentPrompt(text) {
+      const existing = getRecentPrompts();
+      const next = [{ text, ts: Date.now() }, ...existing.filter((item) => item.text !== text)].slice(0, 5);
+      localStorage.setItem(recentPromptsKey, JSON.stringify(next));
+      renderRecentPrompts();
+    }
+
+    function applyRecentPrompt(index) {
+      const items = getRecentPrompts();
+      const entry = items[index];
+      if (!entry) return;
+      const promptInput = document.getElementById("promptText");
+      if (promptInput) {
+        promptInput.value = entry.text;
+        setStatus("Prompt filled from history.", "success");
+      }
+    }
+
+    function clearRecentPrompts() {
+      localStorage.removeItem(recentPromptsKey);
+      renderRecentPrompts();
+      setStatus("Recent prompts cleared.", "success");
+    }
+
+    function getApiBase() {
+      return (workerApiInput?.value || defaultApiUrl || "").trim();
+    }
 
     function loadSettings() {
+      applySecretMask();
       try {
         const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");
-        if (stored.apiUrl) apiInput.value = stored.apiUrl;
-        if (stored.promptSubmitter) document.getElementById("promptSubmitter").value = stored.promptSubmitter;
-        if (stored.uploadSubmitter) document.getElementById("uploadSubmitter").value = stored.uploadSubmitter;
+        if (stored.promptSubmitter && promptSubmitterInput) promptSubmitterInput.value = stored.promptSubmitter;
       } catch (err) {
         console.warn("Failed to load settings", err);
       }
       try {
-        const worker = JSON.parse(localStorage.getItem(workerStorageKey) || "{}");
-        if (worker.apiUrl) document.getElementById("workerApiUrl").value = worker.apiUrl;
-        if (worker.workerId) document.getElementById("workerId").value = worker.workerId;
-        if (worker.modalities) document.getElementById("workerModalities").value = worker.modalities;
-        if (worker.imageApiKey) document.getElementById("imageApiKey").value = worker.imageApiKey;
-        if (worker.imageEndpoint) document.getElementById("imageEndpoint").value = worker.imageEndpoint;
-        if (worker.audioApiKey) document.getElementById("audioApiKey").value = worker.audioApiKey;
-        if (worker.audioEndpoint) document.getElementById("audioEndpoint").value = worker.audioEndpoint;
-        if (worker.animationApiKey) document.getElementById("animationApiKey").value = worker.animationApiKey;
-        if (worker.animationEndpoint) document.getElementById("animationEndpoint").value = worker.animationEndpoint;
-        if (worker.videoApiKey) document.getElementById("videoApiKey").value = worker.videoApiKey;
-        if (worker.videoEndpoint) document.getElementById("videoEndpoint").value = worker.videoEndpoint;
+        const worker = { ...workerDefaults, ...(JSON.parse(localStorage.getItem(workerStorageKey) || "{}")) };
+        if (workerApiInput) {
+          workerApiInput.value = worker.apiUrl || defaultApiUrl;
+          workerApiInput.placeholder = "Enter your API URL";
+        }
+        const imageKey = document.getElementById("imageApiKey");
+        if (imageKey) imageKey.value = worker.imageApiKey || "";
+        const imageEndpoint = document.getElementById("imageEndpoint");
+        if (imageEndpoint) imageEndpoint.value = worker.imageEndpoint || workerDefaults.imageEndpoint;
+        const audioKey = document.getElementById("audioApiKey");
+        if (audioKey) audioKey.value = worker.audioApiKey || "";
+        const audioEndpoint = document.getElementById("audioEndpoint");
+        if (audioEndpoint) audioEndpoint.value = worker.audioEndpoint || workerDefaults.audioEndpoint;
+        applyModalitySelection(worker.modalities || workerDefaults.modalities);
       } catch (err) {
         console.warn("Failed to load worker settings", err);
       }
+      telemetryOptIn = localStorage.getItem(telemetryStorageKey) === "1";
+      toggleTelemetry(telemetryOptIn);
+      renderOnboarding();
+      renderRecentPrompts();
+      loadEntitlements();
     }
 
     function saveSettings() {
       const payload = {
-        apiUrl: apiInput.value || "http://localhost:8060",
-        promptSubmitter: document.getElementById("promptSubmitter").value,
-        uploadSubmitter: document.getElementById("uploadSubmitter").value,
+        promptSubmitter: promptSubmitterInput?.value || "",
       };
       localStorage.setItem(storageKey, JSON.stringify(payload));
       setStatus("Settings saved.", "success");
@@ -451,19 +814,107 @@
       statusEl.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
     }
 
-    function setWorkerStatus(text, tone = "info") {
-      if (!workerStatus) return;
-      workerStatus.textContent = text;
-      workerStatus.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
+    function disableContextMenus() {
+      const ids = ["workerApiUrl", "imageApiKey", "audioApiKey", "imageEndpoint", "audioEndpoint", "promptText", "promptSubmitter", "promptTarget"];
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("contextmenu", (e) => e.preventDefault());
+        el.setAttribute("autocomplete", "off");
+        el.setAttribute("autocorrect", "off");
+        el.setAttribute("autocapitalize", "off");
+        el.setAttribute("spellcheck", "false");
+      });
+    }
+
+    function getWorkerPayload() {
+      const apiUrl = getApiBase();
+      return {
+        api_url: apiUrl,
+        image_api_key: document.getElementById("imageApiKey").value || undefined,
+        image_endpoint: document.getElementById("imageEndpoint").value || undefined,
+        audio_api_key: document.getElementById("audioApiKey").value || undefined,
+        audio_endpoint: document.getElementById("audioEndpoint").value || undefined,
+        modalities: getSelectedModalities(),
+      };
+    }
+
+    function saveWorkerSettings() {
+      const payload = getWorkerPayload();
+      const toStore = {
+        apiUrl: payload.api_url,
+        imageApiKey: payload.image_api_key || "",
+        imageEndpoint: payload.image_endpoint || "",
+        audioApiKey: payload.audio_api_key || "",
+        audioEndpoint: payload.audio_endpoint || "",
+        modalities: getSelectedModalities(),
+      };
+      localStorage.setItem(workerStorageKey, JSON.stringify(toStore));
+      setStatus("Worker settings saved.", "success");
+    }
+
+    async function startWorker() {
+      const payload = getWorkerPayload();
+      if (!payload.api_url) {
+        setStatus("API URL is required to start the worker.", "error");
+        return;
+      }
+      try {
+        if (window.pywebview?.api?.start_worker) {
+          const result = await window.pywebview.api.start_worker(payload);
+          setStatus(result || "Worker start requested.", "success");
+          logEvent("worker_start", { api: payload.api_url });
+        } else {
+          setStatus("Desktop bridge not available; run jobs_worker.py manually.", "error");
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus(`Worker start failed: ${err.message}`, "error");
+      }
+    }
+
+    async function stopWorker() {
+      try {
+        if (window.pywebview?.api?.stop_worker) {
+          const result = await window.pywebview.api.stop_worker();
+          setStatus(result || "Worker stopped.", "success");
+          logEvent("worker_stop");
+        } else {
+          setStatus("Desktop bridge not available; stop worker manually.", "error");
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus(`Stop failed: ${err.message}`, "error");
+      }
+    }
+
+    async function saveWorkerAndStart() {
+      saveWorkerSettings();
+      await startWorker();
     }
 
     async function apiRequest(path, options = {}) {
-      const base = apiInput.value || "http://localhost:8060";
+      const base = getApiBase();
+      if (!base) throw new Error("Set API URL in Worker Control first.");
       const url = `${base.replace(/\/$/, "")}${path}`;
       const response = await fetch(url, options);
       if (!response.ok) {
-        const text = await response.text();
-        throw new Error(text || response.statusText);
+        let detail = "";
+        try {
+          const payload = await response.json();
+          if (payload && typeof payload === "object") {
+            detail = payload.detail || payload.code || payload.error || "";
+          } else if (payload) {
+            detail = String(payload);
+          }
+        } catch (err) {
+          detail = await response.text();
+        }
+        if (detail && detail.includes("upgrade_required")) {
+          const capability = detail.split(":", 2)[1]?.trim() || "video/animation";
+          throw new Error(`Plan does not allow ${capability}; this build is core-only.`);
+        }
+        throw new Error(detail || response.statusText);
       }
       const contentType = response.headers.get("content-type") || "";
       if (contentType.includes("application/json")) {
@@ -478,6 +929,11 @@
       const trimmed = rawText.trim();
       if (!trimmed) {
         setStatus("Prompt text required.", "error");
+        return;
+      }
+      const base = getApiBase();
+      if (!base) {
+        setStatus("Set API URL in Worker Control first.", "error");
         return;
       }
       const lines = rawText
@@ -500,6 +956,8 @@
           body: JSON.stringify(payload),
         });
         setStatus(`Queued ${prompts.length} prompt${prompts.length > 1 ? "s" : ""}.`, "success");
+        recordRecentPrompt(rawText);
+        logEvent("submit_prompts", { count: prompts.length, modality: modality || "auto" });
         if (promptInput) promptInput.value = "";
         refreshJobs();
       } catch (err) {
@@ -526,92 +984,44 @@
       attachManualPaste("promptText");
     })();
 
-    async function startWorker() {
-      if (!window.pywebview || !window.pywebview.api) {
-        setWorkerStatus("Desktop app dışında worker başlatılamaz.", "error");
-        return;
-      }
-      const payload = {
-        api_url: document.getElementById("workerApiUrl").value || apiInput.value || "http://localhost:8060",
-        worker_id: document.getElementById("workerId").value || "desktop-worker",
-        modalities: (document.getElementById("workerModalities").value || "visual").split(",").map((m) => m.trim()).filter(Boolean),
-        routes: ["image_orchestrator", "audio_processing", "animation_processing", "video_processing"],
-        image_api_key: document.getElementById("imageApiKey").value,
-        image_endpoint: document.getElementById("imageEndpoint").value,
-        audio_api_key: document.getElementById("audioApiKey").value,
-        audio_endpoint: document.getElementById("audioEndpoint").value,
-        animation_api_key: document.getElementById("animationApiKey").value,
-        animation_endpoint: document.getElementById("animationEndpoint").value,
-        video_api_key: document.getElementById("videoApiKey").value,
-        video_endpoint: document.getElementById("videoEndpoint").value,
-      };
-      localStorage.setItem(workerStorageKey, JSON.stringify({
-        apiUrl: payload.api_url,
-        workerId: payload.worker_id,
-        modalities: (document.getElementById("workerModalities").value || "visual,audio"),
-        imageApiKey: payload.image_api_key,
-        imageEndpoint: payload.image_endpoint,
-        audioApiKey: payload.audio_api_key,
-        audioEndpoint: payload.audio_endpoint,
-        animationApiKey: payload.animation_api_key,
-        animationEndpoint: payload.animation_endpoint,
-        videoApiKey: payload.video_api_key,
-        videoEndpoint: payload.video_endpoint,
-      }));
-      try {
-        const result = await window.pywebview.api.start_worker(payload);
-        setWorkerStatus(result, "success");
-      } catch (err) {
-        console.error(err);
-        setWorkerStatus(err.message || "Failed to start worker", "error");
-      }
-    }
-
-    async function stopWorker() {
-      if (!window.pywebview || !window.pywebview.api) {
-        setWorkerStatus("Desktop app dışında worker başlatılamaz.", "error");
-        return;
-      }
-      try {
-        const result = await window.pywebview.api.stop_worker();
-        setWorkerStatus(result, "success");
-      } catch (err) {
-        console.error(err);
-        setWorkerStatus(err.message || "Failed to stop worker", "error");
-      }
-    }
-
-    async function uploadJsonl() {
-      const fileInput = document.getElementById("uploadFile");
-      if (!fileInput.files.length) {
-        setStatus("Select a JSON/JSONL file first.", "error");
-        return;
-      }
-      const file = fileInput.files[0];
-      const submitter = document.getElementById("uploadSubmitter").value || "upload";
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("default_submitter", submitter);
-      try {
-        await apiRequest("/jobs/upload", {
-          method: "POST",
-          body: formData,
-        });
-        setStatus("Batch uploaded.", "success");
-        fileInput.value = "";
-        refreshJobs();
-      } catch (err) {
-        console.error(err);
-        setStatus(`Upload failed: ${err.message}`, "error");
-      }
-    }
-
     function formatDate(ts) {
       if (!ts) return "";
       return new Date(ts * 1000).toLocaleString();
     }
 
+    function renderJobStats(stats) {
+      if (!jobStatsEl) return;
+      jobStatsEl.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-value">${stats.total}</div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.queued}</div>
+          <div class="stat-label">Queued</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.in_progress}</div>
+          <div class="stat-label">In Progress</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.completed}</div>
+          <div class="stat-label">Completed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.failed}</div>
+          <div class="stat-label">Failed</div>
+        </div>
+      `;
+    }
+
     async function refreshJobs() {
+      const base = getApiBase();
+      if (!base) {
+        setStatus("Set API URL in Worker Control to load jobs.", "info");
+        jobsTable.innerHTML = "";
+        return;
+      }
       const statusFilter = document.getElementById("filterStatus").value;
       const modalityFilter = document.getElementById("filterModality").value;
       const params = new URLSearchParams();
@@ -621,8 +1031,10 @@
         const payload = await apiRequest(`/jobs?${params.toString()}`);
         const jobs = payload.jobs || [];
         jobsTable.innerHTML = "";
+        const stats = { total: jobs.length, queued: 0, in_progress: 0, completed: 0, failed: 0 };
         jobs.slice(-50).reverse().forEach((job) => {
           const tr = document.createElement("tr");
+          stats[job.status] = (stats[job.status] || 0) + 1;
           tr.innerHTML = `
             <td>${job.id}</td>
             <td>${job.status}</td>
@@ -634,88 +1046,33 @@
           `;
           jobsTable.appendChild(tr);
         });
-        setStatus(`Loaded ${jobs.length} jobs.`);
+        renderJobStats(stats);
+        setStatus(`Loaded ${jobs.length} jobs.`, "success");
       } catch (err) {
         console.error(err);
         setStatus(`Fetch error: ${err.message}`, "error");
       }
     }
 
+    window.PO_WORKER_CONTROL_V4 = {
+      version: 4,
+      defaults: workerDefaults,
+      getWorkerPayload,
+      saveWorkerSettings,
+      startWorker,
+      stopWorker,
+    };
+
+    disableContextMenus();
+    if (telemetryToggle) {
+      telemetryToggle.addEventListener("change", (event) => toggleTelemetry(event.target.checked));
+    }
     loadSettings();
     refreshJobs();
     setInterval(refreshJobs, 15000);
   </script>
-  
 
 
-
-<!-- PO_WORKER_CONTROL_V4 -->
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  // Worker Control içindeki tüm input/textarea'ları yazılabilir yap
-  document.querySelectorAll('input, textarea').forEach(function (el) {
-    try {
-      el.readOnly = false;
-      el.disabled = false;
-      el.removeAttribute('readonly');
-      el.removeAttribute('disabled');
-    } catch (e) {}
-  });
-
-  // Label üzerinden belirli alanları bulmak için yardımcı fonksiyon
-  function findInputByLabel(text) {
-    text = text.toLowerCase();
-    var labels = Array.from(document.querySelectorAll('label'));
-    for (var i = 0; i < labels.length; i++) {
-      var lbl = labels[i];
-      var t = (lbl.textContent || '').toLowerCase();
-      if (t.indexOf(text) === -1) continue;
-      var forId = lbl.getAttribute('for');
-      if (forId) {
-        var el = document.getElementById(forId);
-        if (el) return el;
-      }
-      var cand = lbl.parentElement && lbl.parentElement.querySelector('input,textarea');
-      if (cand) return cand;
-    }
-    return null;
-  }
-
-  // 1) API key alanlarını gizli + boş hale getir (kullanıcı dolduracak)
-  ['image api key', 'audio api key', 'animation api key', 'video api key'].forEach(function (label) {
-    var el = findInputByLabel(label);
-    if (!el) return;
-    try {
-      el.readOnly = false;
-      el.disabled = false;
-      el.removeAttribute('readonly');
-      el.removeAttribute('disabled');
-      el.value = ''; // Leonardo vs. default text sil
-      el.placeholder = 'API key (hidden)';
-      el.type = 'password';          // bullets
-      el.autocomplete = 'off';
-      el.spellcheck = false;
-    } catch (e) {}
-  });
-
-  // 2) Endpoint alanlarını provider bağımsız yap (default URL yok, kullanıcı yazacak)
-  ['image endpoint', 'audio endpoint', 'animation endpoint', 'video endpoint'].forEach(function (label) {
-    var el = findInputByLabel(label);
-    if (!el) return;
-    try {
-      el.readOnly = false;
-      el.disabled = false;
-      el.removeAttribute('readonly');
-      el.removeAttribute('disabled');
-      if ((el.value || '').match(/leonardo|11labs|audio\.service|animation\.service|video\.service/i)) {
-        el.value = ''; // default demo endpointleri temizle
-      }
-      el.placeholder = 'Endpoint URL (optional)';
-      el.autocomplete = 'off';
-    } catch (e) {}
-  });
-});
-</script>
 </body>
 
 </html>

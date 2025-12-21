@@ -47,3 +47,104 @@ def test_fastapi_jobs_endpoint(tmp_path: Path) -> None:
         assert manifest.json_path.exists()
     finally:
         server.app.dependency_overrides = {}
+
+
+def test_claim_complete_fail_flow(tmp_path: Path, monkeypatch) -> None:
+    # Force worker mode so jobs stay queued until claimed.
+    monkeypatch.setenv("PO_PROCESS_MODE", "worker")
+    queue = JobQueue(tmp_path / "queue.json")
+    pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
+    manifest = ManifestWriter(tmp_path / "manifests")
+
+    server.app.dependency_overrides[server.get_queue] = lambda: queue
+    server.app.dependency_overrides[server.get_pipeline] = lambda: pipeline
+    server.app.dependency_overrides[server.get_manifest] = lambda: manifest
+
+    client = TestClient(server.app)
+    try:
+        # Enqueue a job
+        resp = client.post("/jobs", json={"prompt": "Test image", "submitter": "pytest"})
+        resp.raise_for_status()
+        job = resp.json()
+        job_id = job["id"]
+
+        # Claim it
+        claim = client.post("/jobs/claim", json={"worker_id": "test-worker", "modalities": ["visual"]})
+        claim.raise_for_status()
+        claimed = claim.json()
+        assert claimed["id"] == job_id
+        assert claimed["status"] == "in_progress"
+
+        # Complete it
+        done = client.post(f"/jobs/{job_id}/complete", json={"worker_id": "test-worker", "result_path": "samples/output/test.png"})
+        done.raise_for_status()
+        completed = done.json()
+        assert completed["status"] == "completed"
+        assert completed["result_path"] == "samples/output/test.png"
+
+        # Fail flow
+        fail_resp = client.post("/jobs", json={"prompt": "Test audio", "modality": "audio"})
+        fail_resp.raise_for_status()
+        fail_job = fail_resp.json()
+        fail_id = fail_job["id"]
+        claim2 = client.post("/jobs/claim", json={"worker_id": "test-worker", "modalities": ["audio"]})
+        claim2.raise_for_status()
+        client.post(f"/jobs/{fail_id}/fail", json={"worker_id": "test-worker", "error": "boom"}).raise_for_status()
+        failed = client.get(f"/jobs/{fail_id}").json()
+        assert failed["status"] == "failed"
+        assert failed["error"] == "boom"
+    finally:
+        server.app.dependency_overrides = {}
+
+
+def test_auto_modality_is_normalized(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PO_PROCESS_MODE", "worker")
+    queue = JobQueue(tmp_path / "queue.json")
+    pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
+    manifest = ManifestWriter(tmp_path / "manifests")
+
+    server.app.dependency_overrides[server.get_queue] = lambda: queue
+    server.app.dependency_overrides[server.get_pipeline] = lambda: pipeline
+    server.app.dependency_overrides[server.get_manifest] = lambda: manifest
+
+    client = TestClient(server.app)
+    try:
+        visual_resp = client.post("/jobs", json={"prompt": "High-res concept art of a robot", "modality": "auto"})
+        visual_resp.raise_for_status()
+        visual_job = visual_resp.json()
+        assert visual_job["modality"] == "visual"
+        assert queue.get(visual_job["id"]).modality == "visual"
+
+        audio_resp = client.post("/jobs", json={"prompt": "Friendly voiceover for kids' app", "modality": "auto"})
+        audio_resp.raise_for_status()
+        audio_job = audio_resp.json()
+        assert audio_job["modality"] == "audio"
+        assert queue.get(audio_job["id"]).modality == "audio"
+    finally:
+        server.app.dependency_overrides = {}
+
+
+def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PO_PROCESS_MODE", "worker")
+    monkeypatch.setenv("PO_PLAN", "core")
+    monkeypatch.delenv("PO_ALLOW_VIDEO", raising=False)
+    queue = JobQueue(tmp_path / "queue.json")
+    pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
+    manifest = ManifestWriter(tmp_path / "manifests")
+
+    server.app.dependency_overrides[server.get_queue] = lambda: queue
+    server.app.dependency_overrides[server.get_pipeline] = lambda: pipeline
+    server.app.dependency_overrides[server.get_manifest] = lambda: manifest
+
+    client = TestClient(server.app)
+    try:
+        blocked = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
+        assert blocked.status_code == 403
+        assert "upgrade_required" in blocked.json().get("detail", "")
+
+        monkeypatch.setenv("PO_ALLOW_VIDEO", "1")
+        allowed = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
+        allowed.raise_for_status()
+        assert allowed.json()["modality"] == "video"
+    finally:
+        server.app.dependency_overrides = {}

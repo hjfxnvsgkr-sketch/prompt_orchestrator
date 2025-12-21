@@ -9,7 +9,13 @@ This file is the single source of truth for environment variable **names**. Keep
 | `PO_BACKEND_URL` | Base URL for the Prompt Orchestrator backend (desktop, CLI, kiosk). | `https://api.example.com` |
 | `PO_API_KEY` | Optional bearer/API key for authenticated backend calls. | `po_live_example` |
 | `PO_HOST` | Host override for local worker smoke tests (`scripts/test_worker.py`). | `http://localhost:8060` |
+| `PO_PROCESS_MODE` | Backend processing mode (`pipeline` inline stub vs `worker` queue + jobs_worker). | `worker` |
+| `PO_PLAN` | Plan name for entitlement gates (`core` or `studio`, default `core`). | `core` |
+| `PO_ALLOW_VIDEO` | Dev/test override to allow video modality even on the core plan. | `1` |
+| `PO_ALLOW_ANIMATION` | Dev/test override to allow animation modality even on the core plan. | `1` |
 | `PROMPT_ORCHESTRATOR_WEBHOOK_SECRET` | Shared secret for orchestrator webhook handler (backend). | `super-secret-token` |
+| `PO_TELEMETRY_ENABLED` | `"1"` enables `/telemetry` logging to disk (no external calls). | `1` |
+| `PO_TELEMETRY_LOG` | Telemetry log path (defaults to `~/Downloads/PromptOrchestrator/telemetry.log`). | `/tmp/po_telemetry.log` |
 
 ## Web / kiosk / desktop app
 
@@ -21,33 +27,71 @@ This file is the single source of truth for environment variable **names**. Keep
 | `NEXT_PUBLIC_CHECKOUT_SUCCESS_URL` | Optional success redirect override for checkout pages. | `https://app.example.com/checkout/success` |
 | `NEXT_PUBLIC_CHECKOUT_CANCEL_URL` | Optional cancel redirect override for checkout pages. | `https://app.example.com/checkout/cancel` |
 | `PO_KIOSK_ORIGIN` | Allowed origin override for kiosk/webview loads. | `app://prompt-orchestrator` |
-| `PROMPT_ORCHESTRATOR_VERSION` | Version string surfaced in health endpoints/desktop window title. | `0.0.0` |
+| `PROMPT_ORCHESTRATOR_VERSION` | Version string surfaced in health endpoints/desktop window title. | `0.0.9` |
 
-## Workers / external AI connectors
+## Media providers (image / audio)
 
-These feed `jobs_worker.py` and the desktop worker control panel; leave unset if unused.
+These power `jobs_worker.py`, `pipeline.py`, and the desktop Worker Control panel. They are provider-agnostic: you can plug in any HTTP JSON API that accepts a prompt/text and returns binary bytes or base64.
 
 | Key | Description | Example |
 | --- | ----------- | ------- |
-| `LEONARDO_API_KEY` | Image generation API key. | `leonardo_demo_key` |
-| `IMAGE_AI_ENDPOINT` | Image API base URL override. | `https://api.leonardo.ai/v1/generations` |
-| `AUDIO_API_KEY` | Audio generation/transcription API key. | `audio_demo_key` |
-| `AUDIO_API_ENDPOINT` | Audio API base URL override. | `https://api.audio.service/generate` |
-| `ANIMATION_API_KEY` | Animation API key. | `animation_demo_key` |
-| `ANIMATION_API_ENDPOINT` | Animation API base URL override. | `https://api.animation.service/generate` |
-| `VIDEO_API_KEY` | Video generation API key. | `video_demo_key` |
-| `VIDEO_API_ENDPOINT` | Video API base URL override. | `https://api.video.service/generate` |
-| `DEFAULT_AI_KEY` | Fallback API key for the default route. | `default_demo_key` |
-| `DEFAULT_AI_ENDPOINT` | Fallback endpoint for the default route. | `https://api.default.service/generate` |
+| `IMAGE_API_KEY` | API key for your chosen image provider (JSON POST with a prompt). | `your-image-key` |
+| `IMAGE_API_ENDPOINT` | Image provider endpoint URL (returns binary or base64 in JSON). | `https://api.your-image-provider.example/v1/generate` |
+| `IMAGE_ENDPOINT` | Alias for `IMAGE_API_ENDPOINT` (desktop worker compatibility). | `https://api.your-image-provider.example/v1/generate` |
+| `DEFAULT_IMAGE_ENDPOINT` | Optional fallback image endpoint if the primary is missing. | `https://api.backup-image.example/v1/generate` |
+| `IMAGE_MODEL` | Preferred image model when calling the provider. | `gpt-image-1` |
+| `IMAGE_MODEL_FALLBACK` | Fallback image model if the primary request fails. | `dall-e-3` |
+| `IMAGE_SIZE` | Image size sent to the provider. | `1024x1024` |
+| `AUDIO_API_KEY` | API key for your chosen text-to-speech provider. | `your-audio-key` |
+| `AUDIO_API_ENDPOINT` | Audio provider endpoint URL (returns audio bytes or base64). | `https://api.your-tts.example/v1/speech` |
+| `AUDIO_ENDPOINT` | Alias for `AUDIO_API_ENDPOINT` (desktop worker compatibility). | `https://api.your-tts.example/v1/speech` |
+| `DEFAULT_AUDIO_ENDPOINT` | Optional fallback audio endpoint if the primary is missing. | `https://api.backup-tts.example/v1/speech` |
+| `AUDIO_MODEL` | Preferred TTS model when calling OpenAI audio endpoints. | `gpt-4o-mini-tts` |
+| `IMAGE_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `openai (example)` |
+| `AUDIO_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `elevenlabs (example)` |
+| `PO_REAL_PROVIDERS` | `"0"` keeps stub/offline mode; `"1"` enables real providers (falls back to stub on errors). | `1` |
 | `PO_WORKER_LOG` | Optional log file path for workers. | `logs/worker.log` |
+| `PO_OUTPUT_ROOT` | Override path where worker saves generated files. | `/tmp/prompt_orchestrator/output` |
+| `PO_API_TIMEOUT` | Timeout (seconds) for provider HTTP calls. | `60` |
 
-## OpenAI platform
+### Additional routes (optional/legacy connectors)
 
 | Key | Description | Example |
 | --- | ----------- | ------- |
-| `OPENAI_API_KEY` | OpenAI API key from the dashboard. | `sk-proj-example` |
-| `OPENAI_ORG_ID` | Optional org ID when multiple orgs exist. | `org_123` |
-| `OPENAI_PROJECT` | Optional project ID to scope API calls. | `proj_123` |
+| `DEFAULT_AI_KEY` | Fallback API key for the default route. | `default_demo_key` |
+| `DEFAULT_AI_ENDPOINT` | Fallback endpoint for the default route. | `https://api.example.com/generate` |
+
+### Runtime paths
+
+| Key | Description | Example |
+| --- | ----------- | ------- |
+| `PO_DATA_ROOT` | Base path for data/presets when running from a read-only bundle. | `~/Downloads/PromptOrchestrator/data` |
+| `PO_LOG_DIR` | Log directory override (defaults under Downloads/PromptOrchestrator). | `~/Downloads/PromptOrchestrator/logs` |
+| `PO_SAMPLES_DIR` | Samples directory override (defaults under Downloads/PromptOrchestrator). | `~/Downloads/PromptOrchestrator/samples` |
+
+### Examples (not hard-coded; for reference only)
+
+Use these as templates; any compatible provider can be swapped in.
+
+**OpenAI image + audio**
+```bash
+export IMAGE_API_ENDPOINT="https://api.openai.com/v1/images/generations"
+export IMAGE_API_KEY="$OPENAI_API_KEY"
+export AUDIO_API_ENDPOINT="https://api.openai.com/v1/audio/speech"
+export AUDIO_API_KEY="$OPENAI_API_KEY"
+export IMAGE_PROVIDER_NAME="OpenAI (example)"
+export AUDIO_PROVIDER_NAME="OpenAI TTS (example)"
+# Optional OpenAI tuning:
+# OPENAI_BASE_URL, OPENAI_ORG_ID, OPENAI_PROJECT, OPENAI_IMAGE_MODEL, OPENAI_IMAGE_SIZE, OPENAI_TTS_MODEL, OPENAI_TTS_VOICE, OPENAI_TTS_FORMAT
+```
+
+**ElevenLabs audio**
+```bash
+export AUDIO_API_ENDPOINT="https://api.elevenlabs.io/v1/text-to-speech/<voice_id>"
+export AUDIO_API_KEY="$ELEVENLABS_API_KEY"
+export AUDIO_PROVIDER_NAME="ElevenLabs (example)"
+# Optional: ELEVENLABS_MODEL_ID, ELEVENLABS_STABILITY, ELEVENLABS_SIMILARITY
+```
 
 ## Licensing / Supabase
 
@@ -90,9 +134,21 @@ These feed `jobs_worker.py` and the desktop worker control panel; leave unset if
 | `WINDOWS_PFX_PATH` | Path to the code-signing PFX used by `desktop/package_windows.ps1`. | `C:\\secrets\\prompt_orchestrator_windows_signing.pfx` |
 | `WINDOWS_PFX_PASSWORD` | Password for the signing PFX. | `super-secret-password` |
 | `WINDOWS_CERT_PFX_PATH` | Alternate PFX path name for CI/mac staging (maps to `WINDOWS_PFX_PATH`). | `~/secure_env/prompt_orchestrator_windows_signing.pfx` |
-| `WINDOWS_CERT_PASSWORD_ENV` | Name of the env var holding the PFX password (e.g., `WINDOWS_PFX_PASSWORD`). | `WINDOWS_PFX_PASSWORD` |
-| `WINDOWS_CERT_PASSWORD` | Optional password var when using `WINDOWS_CERT_PASSWORD_ENV`. | `demo-password` |
+| `WINDOWS_CERT_PASSWORD_ENV` | Name of the env var holding the PFX password for `desktop/package_windows.ps1` (e.g., `WINDOWS_CERT_PASSWORD`). | `WINDOWS_CERT_PASSWORD` |
+| `WINDOWS_CERT_PASSWORD` | Password value carried by the env named in `WINDOWS_CERT_PASSWORD_ENV`. | `demo-password` |
+| `WINDOWS_TIMESTAMP_URL` | Optional timestamp URL for code signing (MSIX/EXE). | `http://timestamp.digicert.com` |
 | `PO_PFX_PATH` / `PO_PFX_PASSWORD` | Legacy NSIS signing placeholders; prefer `WINDOWS_PFX_*`. | `C:\\secrets\\prompt_orchestrator_windows_signing.pfx` |
+
+## Windows Store metadata
+
+| Key | Description | Example |
+| --- | ----------- | ------- |
+| `WINDOWS_STORE_IDENTITY_NAME` | MSIX identity name for Microsoft Store submissions. | `PublisherName.PromptOrchestrator` |
+| `WINDOWS_STORE_PUBLISHER` | Publisher string matching the store certificate/Partner Center publisher. | `CN=Publisher Name, O=Org, C=US` |
+| `WINDOWS_STORE_VERSION` | MSIX version used for Store packages (default 1.0.0.0). | `1.0.0.0` |
+| `WINDOWS_STORE_DISPLAY_NAME` | Optional override for display name in the MSIX manifest. | `Prompt Orchestrator` |
+| `WINDOWS_STORE_PUBLISHER_DISPLAY_NAME` | Optional override for publisher display name in the MSIX manifest. | `Metacortex Studio` |
+| `WINDOWS_STORE_DESCRIPTION` | Optional description for the MSIX manifest. | `Prompt Orchestrator Desktop App` |
 
 ## Automation / headless runner
 

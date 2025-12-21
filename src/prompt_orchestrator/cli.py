@@ -62,6 +62,24 @@ def _iter_prompts(path: Path) -> Iterable[str]:
                 yield text
 
 
+def _upgrade_message(resp: requests.Response) -> Optional[str]:
+    if resp.status_code not in (400, 403):
+        return None
+    detail = None
+    try:
+        payload = resp.json()
+        if isinstance(payload, dict):
+            detail = payload.get("detail") or payload.get("code") or payload.get("error")
+        else:
+            detail = payload
+    except ValueError:
+        detail = resp.text
+    if isinstance(detail, str) and "upgrade_required" in detail:
+        capability = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
+        return f"Plan does not allow {capability}; this build is core-only."
+    return None
+
+
 def _send_to_api(api: str, prompt: str, modality: str, preset: Optional[str], submitter: str, target_dir: Optional[str], payload: dict) -> None:
     api = api.rstrip("/")
     body = {
@@ -72,6 +90,10 @@ def _send_to_api(api: str, prompt: str, modality: str, preset: Optional[str], su
         "payload": {**payload, "preset": preset} if preset else payload,
     }
     resp = requests.post(f"{api}/jobs", json=body, timeout=20)
+    upgrade = _upgrade_message(resp)
+    if upgrade:
+        typer.echo(upgrade)
+        raise typer.Exit(code=2)
     resp.raise_for_status()
     typer.echo(json.dumps(resp.json(), indent=2))
 

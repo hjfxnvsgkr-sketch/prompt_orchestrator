@@ -158,6 +158,19 @@ NOTE: Windows code-signing cert should live in `~/secure_env/prompt_orchestrator
 2. **Pre-sale launch assets**
    - Create landing page copy, pricing tables, FAQ (docs ready – finalize & publish).
    - Record demo video (Creator Suite + Orchestrator workflows).
+
+## 2025-12-17T17:38Z Desktop Coordinator
+FACT: App Store screenshot prep lives at `scripts/prepare_macos_appstore_screenshots.sh` (16:10 crop/resample + zip).
+FACT: Default workflow uses raw screenshots from `~/Desktop/PO_AppStore_RAW` and outputs to `app_release/submissions/macos/v<version>_<timestamp>/screenshots_macos_2880x1800`.
+
+## 2025-12-17T18:30Z macOS Packaging Engineer
+FACT: MAS packaging injects application/team identifiers from the provisioning profile into entitlements to satisfy TestFlight (error 90886).
+
+## 2025-12-17T18:39Z macOS Packaging Engineer
+FACT: macOS App Store reupload uses CFBundleShortVersionString 0.0.9 with CFBundleVersion 0.0.10 to satisfy duplicate bundle version checks.
+
+## 2025-12-17T20:00Z Desktop Coordinator
+FACT: App Store Connect submission for macOS 0.0.9 (0.0.10) is in "Waiting for Review" after metadata and screenshots upload.
    - Build email sequence & Ko-fi/Prompt Pack cross-promos.
 3. **Marketing spend**
    - Allocate €1,111: 250 ads, 200 design/video, 150 referral bonuses, rest to infra.
@@ -185,6 +198,11 @@ tests remain in-progress pending verification.
 - DECISION: The master coordinator drives multi-agent lanes per `coordination/role_access_matrix.md`; use staging to avoid collisions, announce any cross-lane edits in `coordination/group_chat.md`, and only raise "👉 HUMAN ACTION NEEDED" for new terminals, secrets/2FA, or OS-level/system changes.
 
 ## 2025-11-24T23:07Z Coordinator
+
+## 2025-12-21T18:10Z Desktop Coordinator
+FACT: The current macOS build is a one-time purchase covering visual + audio; video/animation are not included in the core license.
+FACT: Backend now has a simple plan/entitlement layer (PO_PLAN, PO_ALLOW_VIDEO, PO_ALLOW_ANIMATION) used to gate video/animation modalities.
+DECISION: Video and animation workloads will only be available to users on a separate plan; core customers retain lifetime access to visual and audio.
 - FACT: Windows client lives under `windows/` (README, docs, codex_status_windows.md, app/PromptOrchestrator.App + PromptOrchestrator.Core). WinUI 3/WPF UI uses backend APIs only; no Stripe/Resend secrets on client.
 - FACT: Production config for Windows stays at `~/secure_env/prompt_orchestrator/windows/appsettings.Production.json`; repo carries templates only (e.g., api.local.properties.example).
 
@@ -198,8 +216,29 @@ tests remain in-progress pending verification.
 
 ## 2025-11-27T12:05Z Desktop Coordinator
 - FACT: Added App Store demo script to `docs/demo_video.md` (macOS flow: launch .app, set API to localhost:8060, start worker, submit visual prompts, show queue states, optional /health).
+
+## 2025-12-10T05:50Z Desktop Coordinator
+- FACT: Prompt Orchestrator desktop backend still at http://127.0.0.1:8060; Worker Control must point to this URL.
+- FACT: Writable roots: ~/Downloads/PromptOrchestrator/{output,logs,data,presets}; queue_state.json under data; jobs_worker.log under logs; outputs per job under output/<job_id>/.
+- FACT: Image pipeline now strips endpoints to avoid trailing-space %20 bugs; POSTs to https://api.openai.com/v1/images/generations with model gpt-image-1, and falls back to model dall-e-3 on failure. Audio pipeline uses ElevenLabs TTS endpoint with xi-api-key.
+- FACT: Output files: visual -> preview.png; audio -> audio.mp3; error.txt written on provider failure.
+- DECISION: Keep response_format out of gpt-image-1 calls (default b64_json). On error, fallback POST to dall-e-3 with response_format=b64_json; strip() all image endpoint strings before use.
+- DECISION: Active macOS app copy lives in /Applications (or ~/Applications for dev); archive/dist copies moved to archive_builds/spotlight_cleanup to avoid Spotlight duplicates.
+
+## 2025-11-30T18:50Z Desktop Coordinator
+- FACT: Real provider handling lives in `jobs_worker.py` and `src/prompt_orchestrator/pipeline.py`; there is no `src/tools/prompt_orchestrator` path.
+- FACT: Users can enable OpenAI output via Worker Control by setting modalities to `visual,audio`, pasting `OPENAI_API_KEY` into Image/Audio key fields, leaving endpoints blank, and running jobs to write real `preview.png` / `audio.<format>` under `samples/output/<job_id>/`. Missing keys fall back to stub outputs.
+- DECISION: Docs should reflect the actual paths and the fact that real provider support is already wired; no extra code changes are needed beyond supplying keys.
+
+## 2025-11-30T19:20Z Desktop Coordinator
+- FACT: ProviderConfig + rendering lives in `src/prompt_orchestrator/providers.py` and is used by both `pipeline.py` and `jobs_worker.py`. `PO_REAL_PROVIDERS=0` keeps offline stub mode (blue `preview.png` + `audio_stub.txt`), `PO_REAL_PROVIDERS=1` enables real providers with stub fallback on errors.
+- FACT: Worker Control now exports `IMAGE_API_KEY`/`AUDIO_API_KEY` (+ endpoints) to the worker env and auto-sets `PO_REAL_PROVIDERS=1` when a key is provided; keys are not persisted to disk or logs.
+- DECISION: Default providers are OpenAI images/TTS; ElevenLabs hooks are optional via Audio Endpoint/key. Output remains under `samples/output/<job_id>/` with real `preview.png` and `audio.<format>` when keys are present.
 - FACT: Documented support placeholders and “no in-app purchase; web-only payments” in `docs/app_store_support.md`.
 - FACT: Clarified macOS dev backend command (`python3 server.py` on 8060) in `desktop/README_desktop.md`; Windows-first 8070 command is optional via PYTHONPATH note.
+- FACT: Jobs now normalize modality server-side; incoming "auto"/empty values are classified to `visual` or `audio` and never stored as "auto". Queue loading and worker processing also normalize, preventing jobs from being skipped due to modality filters.
+- DECISION: Classifier now defaults to `visual` when unsure and only returns `visual` or `audio`; pipeline and worker use the shared classifier to keep modalities consistent.
+- FACT: Added heuristic classifier (visual/audio) under `src/prompt_orchestrator/classifier.py`; tests cover expected prompts (TTS scripts → audio, art/UI prompts → visual). Auto modality is eliminated across server/queue/worker; tests pass.
 
 ## 2025-11-27T12:45Z Desktop Coordinator
 - FACT: Synced Store/infra docs from terminal notes into repo: `docs/app_store_support.md` (App Review notes + placeholders), `docs/support_landing.md` (public support stub), `docs/config_keys.md` (backend/worker/Apple/Windows env names), `docs/azure_infra_prompt_orchestrator.md` (dev/test Azure layout).
@@ -229,3 +268,75 @@ tests remain in-progress pending verification.
 - FACT: Windows packaging (`desktop/package_windows.ps1`) signs when `WINDOWS_PFX_PATH` + `WINDOWS_PFX_PASSWORD` (or `WINDOWS_CERT_*` aliases) are set; demo template `.env.windows.example` sits at the repo root and can be copied to `desktop/dist/PromptOrchestrator/.env` or pulled via `-EmbedEnv` from `~/secure_env/production.env`.
 - FACT: Backend/CLI/desktop app flows require the backend group (`PO_BACKEND_URL` + optional `PO_API_KEY`); workers additionally need provider keys/endpoints when calling external AI (`LEONARDO_API_KEY`, `AUDIO_API_KEY`, `DEFAULT_AI_KEY` with `IMAGE_AI_ENDPOINT`/`AUDIO_API_ENDPOINT`/`DEFAULT_AI_ENDPOINT`).
 - FACT: Workflow gates: macOS signing needs the codesign + notary set; Windows signing needs the PFX pair; license verification requires `LICENSE_SUPABASE_URL` + `LICENSE_SUPABASE_SERVICE_KEY`; Stripe checkout/webhook flows require `STRIPE_PUBLISHABLE_KEY` plus `STRIPE_PRICE_*` IDs and `STRIPE_WEBHOOK_SECRET`.
+
+## 2025-12-05 Desktop Coordinator
+- FACT: App Store URL inventory now lives in `docs/app_store_support.md` with Support/Marketing/Privacy/CDN rows and a ready-to-paste support page stub pointing to `https://metacortexstudio.app/support`; demo video link is tracked in `docs/demo_video.md` for App Review.
+- FACT: Worker docs and env keys are provider-agnostic (`IMAGE_API_KEY`/`IMAGE_API_ENDPOINT`, `AUDIO_API_KEY`/`AUDIO_API_ENDPOINT`, optional `IMAGE_PROVIDER_NAME`/`AUDIO_PROVIDER_NAME`). README + desktop README call out “bring your own provider” with OpenAI/ElevenLabs only as examples; `.env.windows.example` updated to the same pattern.
+- FACT: jobs_worker default placeholder endpoints now use `api.example.com` patterns to avoid hitting stray domains; support landing copy updated to metacortexstudio.app URLs with a privacy page verification note.
+- DECISION: macOS bundle version is set to 0.0.6 via `PromptOrchestrator.spec` (`CFBundleShortVersionString`/`CFBundleVersion`) and `build_app.sh` now consumes the spec so versioning carries through; set `PROMPT_ORCHESTRATOR_VERSION=0.0.6` in env for About/health endpoints during packaging.
+
+## 2025-12-05 macOS Packaging
+- FACT: macOS 0.0.6 build produced via `./build_app.sh`; Info.plist ends with CFBundleShortVersionString=0.0.6 and CFBundleVersion=0.0.7. LSApplicationCategoryType=public.app-category.productivity and LSMinimumSystemVersion=12.0 added during MAS packaging.
+- FACT: DMG created at `desktop/dist/PromptOrchestrator.dmg` (unsigned unless CODESIGN_IDENTITY provided to package_dmg.sh).
+- FACT: MAS installer built at `desktop/dist/PromptOrchestrator-MAS.pkg` signed with installer cert `3rd Party Mac Developer Installer: Umut Gulsen (B2ACRK58QR)`; productbuild warns arm64-only binary and missing 1024x1024 icon extraction but completes. Min OS 12.0.
+- FACT: Bundle identifier aligned to App Store record: `com.metacortexstudio.PromptOrchestrator` (in PromptOrchestrator.spec and Info.plist). Rebuild produced matching CFBundleIdentifier.
+
+## 2025-12-05T17:55Z Desktop Coordinator
+- DECISION (superseded by 0.0.9 on 2025-12-08): macOS marketing/build version is 0.0.8 (CFBundleShortVersionString/CFBundleVersion) via `PromptOrchestrator.spec`; packaging examples set `PROMPT_ORCHESTRATOR_VERSION=0.0.8`.
+- FACT (superseded by 0.0.9 entry on 2025-12-08): `desktop/build_mas_pkg.sh` regenerates Assets.car from `assets/AppIcon1024.png` (fails if missing), ensures `CFBundleIconName=AppIcon`, auto-detects the MAS provisioning profile from `PROVISION_PROFILE`/`MAS_PROVISION_PROFILE` or the local Library/Downloads folders, embeds it as `embedded.provisionprofile`, clears quarantine, and resigns with sandbox entitlements aligned to B2ACRK58QR (team/app IDs + keychain group). The MAS pkg at `desktop/dist/PromptOrchestrator-MAS.pkg` contains both Assets.car and the embedded profile (verified via pkgutil/cpio; CFBundleShortVersionString/CFBundleVersion=0.0.8).
+
+## 2025-12-07 Desktop Coordinator
+- FACT: Support/FAQ site is live at https://metacortex-support.pages.dev with current macOS FAQ content; local snapshot remains in `~/metacortex_support_site/index.html` and the deployment zip `metacortex_support_site_20251205_210029.zip` for Cloudflare Pages uploads.
+
+## 2025-12-07T14:45Z Windows Packaging Engineer
+DECISION: Canonical Windows packaging command (repo root) is `pwsh desktop/package_windows.ps1 -PythonVersion 3.11 -EmbedEnv [-SkipSign]`; outputs land in `desktop/dist/windows/PromptOrchestrator` plus `desktop/dist/windows/PromptOrchestrator-windows.zip`, and `-EmbedEnv` copies `~/secure_env/production.env` into `.env` beside the exe. Windows desktop serves on `http://localhost:8070` by default; macOS stays on 8060.
+FACT: Windows signing now prefers `WINDOWS_CERT_PFX_PATH` and the password env named by `WINDOWS_CERT_PASSWORD_ENV` (e.g., `WINDOWS_CERT_PASSWORD`); `WINDOWS_PFX_PATH`/`WINDOWS_PFX_PASSWORD` remain supported as legacy fallbacks only.
+
+## 2025-12-07T15:10Z Windows Packaging Engineer
+FACT: `kiosk/index.html` is the canonical desktop UI for macOS and Windows; Worker Control V4 now defaults to `http://localhost:8070` on Windows (`http://localhost:8060` on macOS), masks API keys, and exposes Save/Start/Stop hooks via `window.PO_WORKER_CONTROL_V4` (pywebview bridge).
+DECISION: `desktop/package_windows.ps1` remains the single Windows entrypoint, producing `desktop/dist/windows/PromptOrchestrator` and `desktop/dist/windows/PromptOrchestrator-windows.zip`; canonical command is `pwsh desktop/package_windows.ps1 -PythonVersion 3.11 -EmbedEnv [-SkipSign]` with signing driven by `WINDOWS_CERT_PFX_PATH` + `WINDOWS_CERT_PASSWORD_ENV`. Sync to win-dev-01 via `PromptOrchestrator-repo-windows-sync.zip` then rebuild from `tools/prompt_orchestrator`.
+
+## 2025-12-07T16:15Z Windows Store Packaging Engineer
+FACT: Added `desktop/package_windows_store.ps1` to build/sign a Microsoft Store MSIX from the existing exe dist; it packs `desktop/dist/windows_store/PromptOrchestrator.msix` after generating AppxManifest.xml from `WINDOWS_STORE_*` envs and signs via `WINDOWS_CERT_PFX_PATH` + `WINDOWS_CERT_PASSWORD_ENV` (timestamp defaults to http://timestamp.digicert.com).
+DECISION: Normal side-load builds stay on `desktop/package_windows.ps1`; Store packaging is a separate post-step via `desktop/package_windows_store.ps1` on win-dev-01 after syncing the repo zip and running the exe build.
+
+## 2025-12-08T00:00Z Windows Store Packaging Engineer
+FACT: MSIX manifest logos now use PNG assets (`assets/AppIcon1024.png` for Logo/Square150x150/Square44x44) and the packager copies/validates that file inside the staging folder to satisfy makeappx.
+FACT: `desktop/package_windows_store.ps1` now reads the signing password from the env named by `WINDOWS_CERT_PASSWORD_ENV` (with `WINDOWS_CERT_PFX_PATH` for the PFX) and leaves the MSIX unsigned with a warning if either is missing.
+
+## 2025-12-08T23:11Z Desktop Coordinator
+DECISION: macOS marketing/build version raised to 0.0.9 in PromptOrchestrator.spec; build_app.sh pins python3.11 (falls back to python3) to avoid macOS 26.1 stdlib signature failures seen with python3.14 builds.
+FACT: Worker launch now uses a `--worker-bootstrap` mode in desktop/main.py so the packaged app can start jobs_worker without a separate interpreter; PromptOrchestrator.spec bundles jobs_worker as a hidden import; PO_REAL_PROVIDERS defaults to 0 unless provider keys are supplied; default/animation/video routes fall back to stub IDs when API keys/endpoints are missing or fail.
+FACT: desktop/entitlements.plist trimmed to sandbox + network client + user-selected read-write; removed explicit app/team identifiers and keychain groups. MAS packaging still embeds the provisioning profile for com.metacortexstudio.PromptOrchestrator and resigns with sandbox entitlements.
+FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Worker”; response sent noting a Python 3.11 rebuild + stubbed worker flow, no in-app purchases (Stripe web checkout only), support URL https://metacortex-support.pages.dev, and user-supplied provider API keys in Worker Control.
+
+## 2025-12-09 Desktop Coordinator
+- FACT: Video/animation support is fully removed; classifier/jobs_worker only accept `visual`/`audio` routes and fallback stubs when provider keys/endpoints are missing.
+- FACT: Worker Control UI now has a single API URL field (worker section only), no JSON/JSONL upload card, and no worker ID/modality inputs; placeholders no longer point to example.com, and context menus/autofill are disabled on API/key/endpoint fields.
+- FACT: start_worker payload is limited to API URL + image/audio keys/endpoints; worker_id/modalities/routes are hard-coded inside desktop/main.py to `desktop-worker` + `visual,audio`.
+- FACT: Rebuilt macOS 0.0.9 with python3.11 after UI simplification; dist/PromptOrchestrator.app copied to /Applications/PromptOrchestrator.app. Old dist artifacts archived at archive_builds/20251209-021145-ui-slim; legacy /Applications backups remain until removed with admin rights.
+- FACT: UI polish: Submit button aligned with inputs; Audio API key placeholder now “(hidden)” to signal required secret. Rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app accordingly.
+- FACT: Submit Prompt button now stretches to match input row height for clean alignment; rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app with the latest kiosk layout.
+- FACT: Prompt textarea placeholder now guides “Each line is one prompt. Use new lines between prompts.” to make multi-line separation explicit; rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app.
+- FACT: Footer copy changed to “Prompt Orchestrator Kiosk — desktop helper” (removed “offline-friendly” wording). Rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app.
+- FACT: Backend now serves `/` with status JSON (message + /health hint) to avoid “Not Found” on root; rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app.
+- FACT: Worker default output path moved to `~/Downloads/PromptOrchestrator/output` via jobs_worker OUTPUT_ROOT to guarantee writeable location inside the packaged app; rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app.
+- FACT: PromptPipeline now also defaults PO_OUTPUT_ROOT to `~/Downloads/PromptOrchestrator/output` so pipeline/offline runs save outside the app bundle; rebuilt 0.0.9 and refreshed /Applications/PromptOrchestrator.app.
+- FACT: Desktop UI clears the red banner after successful /jobs fetch and shows “Loaded … jobs.”; errors only reflect the last failed fetch. API base comes from Worker Control and is expected to be http://127.0.0.1:8060 on macOS.
+- DECISION: Runtime data/log/presets/samples default to `~/Downloads/PromptOrchestrator` via PO_DATA_ROOT/PO_LOG_DIR/PO_SAMPLES_DIR to avoid /Applications write permissions; packaged app should be run from user-writable location if /Applications copy fails.
+
+## 2025-12-10T08:10Z Desktop Coordinator
+- FACT: Provider endpoints now read `IMAGE_API_ENDPOINT`/`AUDIO_API_ENDPOINT` (aliases: `IMAGE_ENDPOINT`/`AUDIO_ENDPOINT`), with optional `DEFAULT_IMAGE_ENDPOINT`/`DEFAULT_AUDIO_ENDPOINT` fallbacks; `PO_API_TIMEOUT` governs provider HTTP timeouts. Worker Control exports both endpoint env names when launching the bundled worker.
+- FACT: Default runtime paths stay under `~/Downloads/PromptOrchestrator` (output/logs/samples/data); `scripts/clean_samples.sh` now wipes the Downloads output/logs alongside legacy `samples/` paths so resets align with the packaged app defaults.
+
+## 2025-12-17 Desktop Coordinator
+- FACT: Canonical runtime app is `/Applications/PromptOrchestrator.app`; all other app copies are archived under `~/PromptOrchestrator_archive/legacy_dist` or `~/PromptOrchestrator_archive/builds`.
+- FACT: Runtime output root is normalized to `~/Downloads/PromptOrchestrator` with `output/`, `logs/`, `presets/`, `samples/`; extra runtime state is archived under `~/PromptOrchestrator_archive/backups` for clean first-run behavior.
+- FACT: Workspace archive root is `~/PromptOrchestrator_archive` with `builds/`, `backups/`, `experiments/`, and `legacy_dist/` subfolders for historical artifacts.
+
+## 2025-12-19T13:45Z Desktop Coordinator
+- FACT: App Store Connect approved macOS App Version 0.0.9 (CFBundleVersion 0.0.10) for Prompt Orchestrator; status is Pending Developer Release and ready to ship. Submission ID 6e427551-912f-47db-b8d9-42706771d3d3; store record https://apps.apple.com/app/prompt-orchestrator/id6755568573. Team appreciation broadcast logged in coordination/group_chat.md.
+
+## 2025-12-19T13:58Z Desktop Coordinator
+- FACT: Kiosk UI prepped for next build: dismissable Quickstart tile, diagnostics toggle (posts to `/telemetry` when enabled), job stats counters, and a local “Recent & Presets” list.
+- FACT: Backend exposes `/telemetry` logging to `~/Downloads/PromptOrchestrator/telemetry.log` when `PO_TELEMETRY_ENABLED=1` (override path via `PO_TELEMETRY_LOG`). Disabled by default; endpoint returns `{"status": "disabled"}` when off.

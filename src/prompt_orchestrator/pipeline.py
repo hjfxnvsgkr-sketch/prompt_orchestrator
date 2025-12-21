@@ -4,20 +4,23 @@ The pipeline performs lightweight prompt classification, assigns a target route,
 and runs stub processing such as mock image upscaling (Pillow resize/filter) or
 audio placeholder generation. Results are written under `samples/output/` and
 mirrored into a manifest entry for downstream tooling.
+Default output root is `~/Downloads/PromptOrchestrator/output` unless
+`PO_OUTPUT_ROOT` is set.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional, Tuple
-
-from PIL import Image, ImageFilter
+from typing import Dict, Optional
 
 from . import LOG_DIR, SAMPLES_DIR
+from .classifier import detect_modality
 from .exporters import export_to_godot, export_to_unity
+from .providers import generate_stub_audio, generate_stub_image
 from .presets import Preset, PresetStore
 
 
@@ -30,6 +33,8 @@ MODALITY_KEYWORDS = {
 ROUTE_MAP = {
     "visual": "image_orchestrator",
     "audio": "audio_processing",
+    "video": "video_processing",
+    "animation": "animation_processing",
     "game": "game_export",
     "auto": "default",
 }
@@ -45,16 +50,25 @@ class PipelineResult:
 
 
 class PromptPipeline:
-    def __init__(self, preset_store: PresetStore, output_root: Optional[Path] = None, log_path: Optional[Path] = None):
+    def __init__(
+        self,
+        preset_store: PresetStore,
+        output_root: Optional[Path] = None,
+        log_path: Optional[Path] = None,
+    ):
         self.preset_store = preset_store
-        self.output_root = output_root or (SAMPLES_DIR / "output")
+        default_output = Path(os.getenv("PO_OUTPUT_ROOT", Path.home() / "Downloads" / "PromptOrchestrator" / "output"))
+        self.output_root = output_root or default_output
         self.output_root.mkdir(parents=True, exist_ok=True)
 
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        # Ensure log directory is user-writable (Downloads/PromptOrchestrator/logs by default).
+        log_dir = Path(os.getenv("PO_LOG_DIR", Path.home() / "Downloads" / "PromptOrchestrator" / "logs"))
+        log_dir.mkdir(parents=True, exist_ok=True)
+        self.log_dir = log_dir
         self.logger = logging.getLogger("prompt_orchestrator.pipeline")
         self.logger.setLevel(logging.INFO)
 
-        handler_path = log_path or (LOG_DIR / "pipeline_sample.log")
+        handler_path = log_path or (self.log_dir / "pipeline_sample.log")
         handler_path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.FileHandler(handler_path, encoding="utf-8")
         formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
@@ -64,14 +78,8 @@ class PromptPipeline:
         self.logger.propagate = False
 
     def classify(self, prompt: str) -> str:
-        text = prompt.lower()
-        scores: Dict[str, int] = {}
-        for modality, keywords in MODALITY_KEYWORDS.items():
-            scores[modality] = sum(1 for word in keywords if word in text)
-        best_modality = max(scores, key=scores.get)
-        if scores[best_modality] == 0:
-            return "auto"
-        return best_modality
+        # Delegate to shared classifier to guarantee "visual" or "audio" (never "auto").
+        return detect_modality(prompt)
 
     def route_for(self, modality: str) -> str:
         return ROUTE_MAP.get(modality, ROUTE_MAP["auto"])
@@ -81,34 +89,28 @@ class PromptPipeline:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    def _mock_upscale(self, output_dir: Path, preset: Preset) -> Path:
-        # Generate a placeholder image and apply a light blur to mimic processing.
-        target_size: Tuple[int, int] = tuple(preset.config.get("target_size", (512, 512)))  # type: ignore[arg-type]
-        color = preset.config.get("tint", "#3a86ff")
-        path = output_dir / "preview.png"
-        image = Image.new("RGB", target_size, color=color)
-        image = image.filter(ImageFilter.SMOOTH_MORE)
-        image.save(path)
-        return path
-
-    def _mock_audio(self, output_dir: Path, preset: Preset, prompt: str) -> Path:
-        path = output_dir / "audio_stub.txt"
-        path.write_text(
-            f"Audio rendering placeholder\nPrompt: {prompt}\nPreset: {preset.name}\nSuggested format: {preset.config.get('format', 'wav')}\n",
-            encoding="utf-8",
-        )
-        return path
-
     def process(self, job: "Job", preset_name: Optional[str] = None) -> PipelineResult:  # noqa: F821
         preset = self.preset_store.resolve(preset_name or job.preset or job.modality)
         modality = job.modality if job.modality not in (None, "", "auto") else self.classify(job.prompt)
         route = self.route_for(modality)
         output_dir = self._ensure_output_dir(job.id)
-
         if modality == "visual":
-            output_path = self._mock_upscale(output_dir, preset)
+            output_path = output_dir / "preview.png"
+            tint = preset.config.get("tint", "#3a86ff")
+            size = preset.config.get("target_size", (768, 768))
+            try:
+                generate_stub_image(job.prompt, output_path, tint=tint, size=tuple(size))  # type: ignore[arg-type]
+            except Exception:
+                generate_stub_image(job.prompt, output_path)
         elif modality == "audio":
-            output_path = self._mock_audio(output_dir, preset, job.prompt)
+            output_path = output_dir / "audio_stub.txt"
+            generate_stub_audio(job.prompt, output_path)
+        elif modality == "video":
+            output_path = output_dir / "video_stub.txt"
+            output_path.write_text(f"Video stub output\nPrompt: {job.prompt}\n", encoding="utf-8")
+        elif modality == "animation":
+            output_path = output_dir / "animation_stub.txt"
+            output_path.write_text(f"Animation stub output\nPrompt: {job.prompt}\n", encoding="utf-8")
         else:
             output_path = output_dir / "result.txt"
             output_path.write_text(f"Processed prompt for route {route}\nPreset: {preset.name}", encoding="utf-8")

@@ -1,0 +1,35 @@
+{
+  "releases": [
+    {
+      "version": "0.0.9",
+      "platform": "macos",
+      "channel": "mas",
+      "highlights": [
+        "One-time purchase core: visual + audio workflows (lifetime access)",
+        "Desktop kiosk with worker control for local visual/audio runs",
+        "User-supplied provider keys and endpoints (no bundled secrets)"
+      ],
+      "artifacts": [
+        {
+          "name": "PromptOrchestrator-MAS.pkg",
+          "path": "desktop/dist/PromptOrchestrator-MAS.pkg",
+          "build": "0.0.10",
+          "size_bytes": 25744243,
+          "sha256": "160555ef00da00552df4ff9877ed7801e3076e72eac3150a0700f0592a4ec47e",
+          "built_at_utc": "2025-12-17T18:41:40Z"
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "platform": "macos",
+      "channel": "mas",
+      "highlights": [
+        "Stabilized visual/audio flows",
+        "Introduced plan/entitlement layer (core vs future studio)",
+        "Video/animation modalities visible but gated (core-only build)"
+      ],
+      "artifacts": []
+    }
+  ]
+}

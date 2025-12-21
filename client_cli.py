@@ -12,6 +12,24 @@ from typing import Iterable, Optional
 import requests
 
 
+def _upgrade_message(resp: requests.Response) -> Optional[str]:
+    if resp.status_code not in (400, 403):
+        return None
+    detail = None
+    try:
+        payload = resp.json()
+        if isinstance(payload, dict):
+            detail = payload.get("detail") or payload.get("code") or payload.get("error")
+        else:
+            detail = payload
+    except ValueError:
+        detail = resp.text
+    if isinstance(detail, str) and "upgrade_required" in detail:
+        capability = detail.split(":", 1)[-1].strip() if ":" in detail else "video/animation"
+        return f"Plan does not allow {capability}; this build is core-only."
+    return None
+
+
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Submit prompts to the orchestrator.", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--host", default="http://localhost:8060", help="Orchestrator base URL.")
@@ -96,6 +114,10 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             "payload": payload_extra,
         }
         resp = requests.post(f"{base}/jobs", json=payload, timeout=10)
+        upgrade = _upgrade_message(resp)
+        if upgrade:
+            print(upgrade, file=sys.stderr)
+            return 2
         try:
             resp.raise_for_status()
         except requests.HTTPError as exc:

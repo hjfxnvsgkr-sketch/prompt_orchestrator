@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -26,6 +27,16 @@ DEFAULT_PRESETS: Dict[str, Dict[str, object]] = {
         "sample_rate": 44100,
         "channels": 2,
     },
+    "video": {
+        "description": "Video workload placeholder preset.",
+        "format": "mp4",
+        "fps": 24,
+    },
+    "animation": {
+        "description": "Animation workload placeholder preset.",
+        "format": "gif",
+        "fps": 12,
+    },
     "game": {
         "description": "Game export placeholder preset.",
         "engine": "unity",
@@ -45,8 +56,14 @@ class Preset:
 
 
 class PresetStore:
-    def __init__(self, preset_dir: Path = PRESET_DIR):
-        self.preset_dir = preset_dir
+    def __init__(self, preset_dir: Optional[Path] = None):
+        if preset_dir is not None:
+            base = preset_dir
+        else:
+            # Default to a user-writable location to avoid read-only bundle paths.
+            data_root = Path(os.environ.get("PO_DATA_ROOT", Path.home() / "Downloads" / "PromptOrchestrator"))
+            base = data_root / "presets"
+        self.preset_dir = base
         self.preset_dir.mkdir(parents=True, exist_ok=True)
         self._seed_defaults()
 

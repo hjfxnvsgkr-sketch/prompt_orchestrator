@@ -5,6 +5,8 @@ __pycache__/
 *.so
 *.egg-info/
 .venv/
+.venv-win-sync/
+desktop/.venv/
 .env
 .env.*
 !.env.windows.example
@@ -23,9 +25,20 @@ dist/
 desktop/build/
 desktop/dist/
 desktop/_internal/
+app_release/
 
 # Runtime state
 queue_state.json
 
 # Node
 node_modules/
+
+# Runtime / local state (ignore)
+data/queue_state_windows.json
+data/queue_state*.json
+jobs_worker.log
+logs/
+  *.log
+
+# Kiosk backup files (ignore)
+kiosk/index.backup-*.html

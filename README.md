@@ -187,7 +187,7 @@ The worker is single-threaded so prompts are dispatched in the order they are cl
 
 Inside the macOS `.app` (pywebview):
 - Set your API URL in the top right and save it.
-- In “Worker Control” paste your image provider API key + endpoint and your audio/text-to-speech provider API key + endpoint, then click “Save & Start Worker.” This launches `jobs_worker.py` with those env vars and routes visual/audio jobs to the chosen services. If the image key is missing, the app falls back to local stub previews. OpenAI/ElevenLabs can be used as examples, but any JSON POST image or TTS API works.
+- In “Worker Control” paste your image provider API key + endpoint and your audio/text-to-speech provider API key + endpoint, then click “Save & Start Worker.” This launches `jobs_worker.py` with those env vars and routes visual/audio jobs to the chosen services. If the image key or endpoint is missing, the app falls back to local stub previews. Any JSON POST image or TTS API can be used.
 
 ### Classifier self-test
 

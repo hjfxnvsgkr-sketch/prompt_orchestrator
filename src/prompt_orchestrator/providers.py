@@ -16,7 +16,6 @@ from pydantic import BaseModel
 
 logger = logging.getLogger("prompt_orchestrator.providers")
 API_TIMEOUT = int(os.getenv("PO_API_TIMEOUT", "60"))
-DEFAULT_IMAGE_ENDPOINT = "https://api.openai.com/v1/images/generations"
 
 
 @dataclass
@@ -36,8 +35,8 @@ class ImageProviderConfig(BaseModel):
 def load_image_provider_config_from_env() -> ImageProviderConfig:
     api_key = os.getenv("IMAGE_API_KEY") or os.getenv("OPENAI_API_KEY")
     endpoint = os.getenv("IMAGE_AI_ENDPOINT") or os.getenv("IMAGE_API_ENDPOINT") or os.getenv("IMAGE_ENDPOINT")
-    if not endpoint:
-        endpoint = DEFAULT_IMAGE_ENDPOINT
+    api_key = api_key.strip() if api_key and api_key.strip() else None
+    endpoint = endpoint.strip() if endpoint and endpoint.strip() else None
     timeout = float(os.getenv("IMAGE_API_TIMEOUT", os.getenv("PO_API_TIMEOUT", "60")))
     return ImageProviderConfig(api_key=api_key, endpoint=endpoint, timeout=timeout)
 
@@ -111,11 +110,20 @@ def _resolve_endpoint(config_value: Optional[str], *env_keys: str) -> Optional[s
     return None
 
 
+def _build_auth_headers(api_key: str) -> Dict[str, str]:
+    header_name = os.getenv("AUDIO_AUTH_HEADER", "Authorization").strip() or "Authorization"
+    scheme = os.getenv("AUDIO_AUTH_SCHEME", "Bearer").strip()
+    if header_name.lower() == "authorization":
+        value = f"{scheme} {api_key}".strip() if scheme else api_key
+        return {"Authorization": value}
+    return {header_name: api_key}
+
+
 async def render_image(prompt: str, job_id: str, target_dir: Path, dry_run: bool = False) -> Path:
     config = load_image_provider_config_from_env()
-    if dry_run or not config.api_key:
+    if dry_run or not config.api_key or not config.endpoint:
         return generate_stub_image(prompt, job_id, target_dir)
-    endpoint = config.endpoint or DEFAULT_IMAGE_ENDPOINT
+    endpoint = config.endpoint
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {config.api_key}"}
     payload: Dict[str, object] = {"prompt": prompt, "n": 1, "size": "1024x1024"}
 
@@ -165,14 +173,8 @@ def render_audio(prompt: str, job_id: str, target_dir: Path, config: ProviderCon
         return stub_path
     try:
         headers = {"Content-Type": "application/json"}
+        headers.update(_build_auth_headers(api_key))
         payload: Dict[str, object] = {"text": prompt}
-        if "elevenlabs.io" in endpoint:
-            headers["xi-api-key"] = api_key
-        elif "openai.com" in endpoint:
-            headers["Authorization"] = f"Bearer {api_key}"
-            payload = {"model": os.getenv("AUDIO_MODEL", "gpt-4o-mini-tts"), "input": prompt}
-        else:
-            headers["Authorization"] = f"Bearer {api_key}"
         resp = _post_json(endpoint, headers, payload)
         content = _extract_bytes(resp)
         out_path.parent.mkdir(parents=True, exist_ok=True)

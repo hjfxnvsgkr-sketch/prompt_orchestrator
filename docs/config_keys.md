@@ -35,22 +35,22 @@ These power `jobs_worker.py`, `pipeline.py`, and the desktop Worker Control pane
 
 | Key | Description | Example |
 | --- | ----------- | ------- |
-| `OPENAI_API_KEY` | Default OpenAI key used for image generation when `IMAGE_API_KEY` is not set. | `sk-example` |
-| `IMAGE_API_KEY` | Image provider key from Worker Control (takes priority over `OPENAI_API_KEY`). | `your-image-key` |
-| `IMAGE_AI_ENDPOINT` | Image provider endpoint URL (OpenAI Images-style JSON; default is `https://api.openai.com/v1/images/generations`). | `https://api.your-image-provider.example/v1/generate` |
+| `OPENAI_API_KEY` | Optional alias for `IMAGE_API_KEY` (does not trigger provider calls unless `IMAGE_AI_ENDPOINT` is set). | `key-example` |
+| `IMAGE_API_KEY` | Image provider key from Worker Control (takes priority over `OPENAI_API_KEY`). | `image-key-example` |
+| `IMAGE_AI_ENDPOINT` | Explicit image provider endpoint URL (required with a key; no default). | `https://api.your-image-provider.example/v1/generate` |
 | `IMAGE_API_ENDPOINT` | Legacy alias for `IMAGE_AI_ENDPOINT` (desktop worker compatibility). | `https://api.your-image-provider.example/v1/generate` |
 | `IMAGE_ENDPOINT` | Legacy alias for `IMAGE_AI_ENDPOINT`. | `https://api.your-image-provider.example/v1/generate` |
-| `DEFAULT_IMAGE_ENDPOINT` | Optional fallback image endpoint if the primary is missing. | `https://api.backup-image.example/v1/generate` |
-| `IMAGE_MODEL` | Preferred image model when calling the provider. | `gpt-image-1` |
-| `IMAGE_MODEL_FALLBACK` | Fallback image model if the primary request fails. | `dall-e-3` |
+| `IMAGE_MODEL` | Preferred image model when calling the provider. | `image-model-v1` |
+| `IMAGE_MODEL_FALLBACK` | Fallback image model if the primary request fails. | `image-model-fallback` |
 | `IMAGE_SIZE` | Image size sent to the provider. | `1024x1024` |
 | `AUDIO_API_KEY` | API key for your chosen text-to-speech provider. | `your-audio-key` |
 | `AUDIO_API_ENDPOINT` | Audio provider endpoint URL (returns audio bytes or base64). | `https://api.your-tts.example/v1/speech` |
 | `AUDIO_ENDPOINT` | Alias for `AUDIO_API_ENDPOINT` (desktop worker compatibility). | `https://api.your-tts.example/v1/speech` |
 | `DEFAULT_AUDIO_ENDPOINT` | Optional fallback audio endpoint if the primary is missing. | `https://api.backup-tts.example/v1/speech` |
-| `AUDIO_MODEL` | Preferred TTS model when calling OpenAI audio endpoints. | `gpt-4o-mini-tts` |
-| `IMAGE_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `openai (example)` |
-| `AUDIO_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `elevenlabs (example)` |
+| `AUDIO_AUTH_HEADER` | Optional header name for audio auth (defaults to `Authorization`). | `X-API-Key` |
+| `AUDIO_AUTH_SCHEME` | Optional auth scheme when using `Authorization` (defaults to `Bearer`). | `Bearer` |
+| `IMAGE_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `Example Image Provider` |
+| `AUDIO_PROVIDER_NAME` | Optional label for logs/docs (human-readable only). | `Example Audio Provider` |
 | `PO_REAL_PROVIDERS` | `"0"` keeps stub/offline mode; `"1"` enables real providers (falls back to stub on errors). | `1` |
 | `PO_WORKER_LOG` | Optional log file path for workers. | `logs/worker.log` |
 | `PO_OUTPUT_ROOT` | Override path where worker saves generated files. | `/tmp/prompt_orchestrator/output` |
@@ -75,24 +75,19 @@ These power `jobs_worker.py`, `pipeline.py`, and the desktop Worker Control pane
 
 Use these as templates; any compatible provider can be swapped in.
 
-**OpenAI image + audio**
+**Example image provider**
 ```bash
-export IMAGE_AI_ENDPOINT="https://api.openai.com/v1/images/generations"
-export IMAGE_API_KEY="$OPENAI_API_KEY"
-export AUDIO_API_ENDPOINT="https://api.openai.com/v1/audio/speech"
-export AUDIO_API_KEY="$OPENAI_API_KEY"
-export IMAGE_PROVIDER_NAME="OpenAI (example)"
-export AUDIO_PROVIDER_NAME="OpenAI TTS (example)"
-# Optional OpenAI tuning:
-# OPENAI_BASE_URL, OPENAI_ORG_ID, OPENAI_PROJECT, OPENAI_IMAGE_MODEL, OPENAI_IMAGE_SIZE, OPENAI_TTS_MODEL, OPENAI_TTS_VOICE, OPENAI_TTS_FORMAT
+export IMAGE_AI_ENDPOINT="https://api.your-image-provider.example/v1/generate"
+export IMAGE_API_KEY="your-image-key"
+export IMAGE_PROVIDER_NAME="Example Image Provider"
 ```
 
-**ElevenLabs audio**
+**Example audio provider**
 ```bash
-export AUDIO_API_ENDPOINT="https://api.elevenlabs.io/v1/text-to-speech/<voice_id>"
-export AUDIO_API_KEY="$ELEVENLABS_API_KEY"
-export AUDIO_PROVIDER_NAME="ElevenLabs (example)"
-# Optional: ELEVENLABS_MODEL_ID, ELEVENLABS_STABILITY, ELEVENLABS_SIMILARITY
+export AUDIO_API_ENDPOINT="https://api.your-tts.example/v1/speech"
+export AUDIO_API_KEY="your-audio-key"
+export AUDIO_AUTH_HEADER="X-API-Key"
+export AUDIO_PROVIDER_NAME="Example Audio Provider"
 ```
 
 ## Licensing / Supabase

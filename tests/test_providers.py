@@ -44,9 +44,25 @@ def test_render_image_stub(monkeypatch, tmp_path: Path) -> None:
     assert output.stat().st_size > 0
 
 
+def test_render_image_stub_no_keys_no_network(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("IMAGE_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "legacy-key")
+    monkeypatch.delenv("IMAGE_AI_ENDPOINT", raising=False)
+
+    class BoomClient:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("HTTP client should not be created in stub mode")
+
+    monkeypatch.setattr(providers.httpx, "AsyncClient", BoomClient)
+
+    output = anyio.run(providers.render_image, "Stub prompt", "job-stub", tmp_path)
+    assert output.exists()
+    assert output.name == "preview.png"
+
+
 def test_render_image_b64_json(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("IMAGE_API_KEY", "demo-key")
-    monkeypatch.setenv("IMAGE_AI_ENDPOINT", "https://api.openai.com/v1/images/generations")
+    monkeypatch.setenv("IMAGE_AI_ENDPOINT", "https://example.com/v1/images/generations")
 
     payload = {"data": [{"b64_json": base64.b64encode(b"fakepng").decode("utf-8")}]} 
 
@@ -75,7 +91,7 @@ def test_render_image_b64_json(monkeypatch, tmp_path: Path) -> None:
 
 def test_render_image_url(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("IMAGE_API_KEY", "demo-key")
-    monkeypatch.setenv("IMAGE_AI_ENDPOINT", "https://api.openai.com/v1/images/generations")
+    monkeypatch.setenv("IMAGE_AI_ENDPOINT", "https://example.com/v1/images/generations")
 
     payload = {"data": [{"url": "https://example.com/image.png"}]}
 

@@ -73,24 +73,24 @@ The app starts the FastAPI server in the background and opens the kiosk UI insid
 
 ## Using real image and audio providers
 
-Gerçek medya üretimi için kod hazır; ek geliştirme gerekmez. Anahtarları UI’dan veya env’den vererek herhangi bir JSON tabanlı görüntü veya text-to-speech API’sini kullanabilirsiniz (OpenAI, ElevenLabs vb. sadece örneklerdir):
+The app can call any JSON-based image or text-to-speech API when you provide keys/endpoints via the UI or env. If keys/endpoints are missing, it stays in stub mode.
 
-1. Backend’i başlatın:
+1. Start the backend:
    ```bash
    uvicorn prompt_orchestrator.server:app --host 127.0.0.1 --port 8060
    ```
-2. `PromptOrchestrator.app`i açın, Worker Control’da:
+2. Open `PromptOrchestrator.app`, then in Worker Control:
    - Modalities: `visual,audio` (video/animation stay locked in core builds)
-   - Image API Key + Image Endpoint: kendi görüntü sağlayıcınızın anahtarı ve endpoint’i (ör. OpenAI veya başka bir servis).
-   - Audio API Key + Audio Endpoint: kendi TTS sağlayıcınızın anahtarı ve endpoint’i (ör. ElevenLabs, OpenAI veya başka bir servis).
-3. “Save & Start Worker” deyip görsel ve ses promptları gönderin.
-4. Çıktılar `~/Downloads/PromptOrchestrator/output/<job_id>/preview.png` ve `~/Downloads/PromptOrchestrator/output/<job_id>/audio.<format>` olarak gelir. Anahtar yoksa otomatik stub (mavi PNG + `audio_stub.txt`) üretilir.
+   - Image API Key + Image Endpoint: your image provider key and POST endpoint.
+   - Audio API Key + Audio Endpoint: your TTS provider key and POST endpoint.
+3. Click “Save & Start Worker”, then submit visual and audio prompts.
+4. Outputs land in `~/Downloads/PromptOrchestrator/output/<job_id>/preview.png` and `~/Downloads/PromptOrchestrator/output/<job_id>/audio.<format>`. If keys/endpoints are missing, the app writes stub outputs (blue PNG + `audio_stub.txt`).
 
 ### Stub vs real switch
 
 - `PO_REAL_PROVIDERS=0` (varsayılan) → tamamen offline stub (mavi preview.png + audio_stub.txt).
 - `PO_REAL_PROVIDERS=1` → gerçek provider’lar devrede; anahtar yoksa yine stub’a düşer.
-- App bundle’a anahtar gömülmez; kullanıcı Worker Control’dan kendi anahtarını ve endpoint’ini girer. Endpointler tamamen kullanıcıya aittir (OpenAI/ElevenLabs sadece örnek).
+- The app bundle never embeds keys; users enter their own keys/endpoints in Worker Control. Endpoints are fully user-controlled; no provider defaults are hardcoded.
 
 ### Worker vs pipeline mode
 

@@ -15,7 +15,10 @@
 ## Implementation notes (v2-studio branch)
 
 - Entitlements default to **CORE** when subscription status cannot be determined.
-- A dev override is available via `PO_STUDIO_ENTITLEMENT`:
+- The StoreKit 2 helper checks a single subscription product ID:
+  - `com.metacortexstudio.promptorchestrator.studio.monthly` (placeholder; update when live).
+- The helper lives at `desktop/storekit_entitlements.swift` and returns JSON for the app to parse.
+- A dev override is available only when `PO_DEV_MODE=1` via `PO_STUDIO_ENTITLEMENT`:
   - `1` forces Studio entitlements
   - `0` forces Core entitlements
-- StoreKit validation is a placeholder and will be implemented in the macOS wrapper (StoreKit 2).
+- StoreKit validation runs only when the user clicks “Restore Purchases / Refresh Entitlements”.

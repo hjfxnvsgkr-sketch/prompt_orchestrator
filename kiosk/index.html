@@ -667,7 +667,20 @@
     }
 
     async function loadEntitlements() {
-      await refreshEntitlements(true);
+      try {
+        let data = null;
+        if (window.pywebview?.api?.get_entitlements) {
+          data = await window.pywebview.api.get_entitlements();
+        }
+        if (data && typeof data === "object") {
+          entitlementsState = { ...entitlementsState, ...data };
+          updateModalityGateUI();
+          return;
+        }
+      } catch (err) {
+        console.warn("Failed to load entitlements", err);
+      }
+      updateModalityGateUI();
     }
 
     async function refreshEntitlements(silent = false) {

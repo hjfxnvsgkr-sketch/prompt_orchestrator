@@ -24,6 +24,17 @@ source "$VENV/bin/activate"
 pip install --upgrade pip
 pip install -r "$SCRIPT_DIR/requirements.txt" -r "$DESKTOP_DIR/requirements.txt" pyinstaller
 
+STOREKIT_SWIFT="$DESKTOP_DIR/storekit_entitlements.swift"
+STOREKIT_BIN="$DESKTOP_DIR/storekit_entitlements"
+if [[ -f "$STOREKIT_SWIFT" ]]; then
+  if ! xcrun --find swiftc >/dev/null 2>&1; then
+    echo "ERROR: swiftc not found (xcrun). Install Xcode/CLT to build StoreKit helper." >&2
+    exit 1
+  fi
+  echo "Building StoreKit entitlements helper..."
+  xcrun swiftc -parse-as-library "$STOREKIT_SWIFT" -o "$STOREKIT_BIN"
+fi
+
 pyinstaller "$SCRIPT_DIR/PromptOrchestrator.spec" \
   --noconfirm \
   --distpath "$DESKTOP_DIR/dist" \

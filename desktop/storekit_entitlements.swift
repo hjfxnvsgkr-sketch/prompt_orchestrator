@@ -1,26 +1,25 @@
 import Foundation
 import StoreKit
 
-let studioMonthly = "com.metacortexstudio.promptorchestrator.studio.monthly"
-let studioYearly = "com.metacortexstudio.promptorchestrator.studio.yearly"
-let studioProductIds: Set<String> = [studioMonthly, studioYearly]
-
-struct EntitlementJSON: Codable {
-    let plan: String
-    let checked_product_ids: [String]
-    let active_product_ids: [String]
-    let ts_utc: String
-    let source: String
-}
-
-func isoUTCNow() -> String {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.string(from: Date())
-}
-
 @main
 struct StoreKitEntitlementsCLI {
+    static let studioMonthly = "com.metacortexstudio.promptorchestrator.studio.monthly"
+    static let studioYearly = "com.metacortexstudio.promptorchestrator.studio.yearly"
+    static let studioProductIds: Set<String> = [studioMonthly, studioYearly]
+
+    struct EntitlementJSON: Codable {
+        let plan: String
+        let checked_product_ids: [String]
+        let active_product_ids: [String]
+        let ts_utc: String
+        let source: String
+    }
+
+    static func isoUTCNow() -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: Date())
+    }
     static func main() async {
         do {
             let active = try await activeStudioEntitlements()

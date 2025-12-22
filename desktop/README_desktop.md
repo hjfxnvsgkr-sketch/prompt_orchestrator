@@ -1,12 +1,13 @@
 # Prompt Orchestrator Desktop Build
 
 This folder contains the pywebview-based launcher and PyInstaller build script.
-Current macOS bundle version: 0.0.9 (build 0.0.10). `build_app.sh` now pins Python 3.11 to avoid macOS 26.1 signature issues on stdlib `.so` files.
+Current macOS bundle version: 0.1.0 (build 0.1.0). `build_app.sh` now pins Python 3.11 to avoid macOS 26.1 signature issues on stdlib `.so` files.
 
 ## Environment
 
 - Shared runtime (desktop, CLI, kiosk): set `PO_BACKEND_URL` (and optional `PO_API_KEY`) plus worker connectors `IMAGE_API_KEY`/`IMAGE_AI_ENDPOINT` and `AUDIO_API_KEY`/`AUDIO_API_ENDPOINT` (optional `DEFAULT_AI_KEY`/`DEFAULT_AI_ENDPOINT`) when you want local jobs to call external providers. `IMAGE_API_ENDPOINT`/`IMAGE_ENDPOINT` and `AUDIO_ENDPOINT` remain supported as aliases. See `docs/config_keys.md` for the full list.
 - macOS signing/notarization: export `CODESIGN_IDENTITY` (and optional `CODESIGN_ENTITLEMENTS`) plus `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID`, `NOTARY_APP_SPECIFIC_PW`. Real values live under `~/secure_env/production.env`; the packaging scripts read them from the shell.
+- StoreKit helper (Studio entitlements): `build_app.sh` compiles `desktop/storekit_entitlements.swift` via `xcrun swiftc`; ensure Xcode/Command Line Tools are installed.
 - Windows signing: `desktop/package_windows.ps1` reads `WINDOWS_CERT_PFX_PATH` + the password env named by `WINDOWS_CERT_PASSWORD_ENV` (e.g., `WINDOWS_CERT_PASSWORD`). Legacy `WINDOWS_PFX_PATH`/`WINDOWS_PFX_PASSWORD` remain a fallback. A template `.env.windows.example` at the repo root carries demo values you can copy to `desktop/dist/windows/PromptOrchestrator/.env` or embed via `-EmbedEnv`.
 - Diagnostics (opt-in): set `PO_TELEMETRY_ENABLED=1` to allow `/telemetry` writes, optionally override `PO_TELEMETRY_LOG` (defaults to `~/Downloads/PromptOrchestrator/telemetry.log`). The kiosk toggle only posts non-secret event names/counts when enabled.
 
@@ -135,7 +136,7 @@ Use the helper script to crop/resample screenshots to 16:10 (default 2880x1800) 
 ```bash
 # Local macOS zsh
 cd ~/tools/prompt_orchestrator
-VERSION="0.0.9"
+VERSION="0.1.0"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RAW_DIR="$HOME/Desktop/PO_AppStore_RAW"
 OUT_DIR="app_release/submissions/macos/v${VERSION}_${STAMP}/screenshots_macos_2880x1800"
@@ -146,14 +147,14 @@ The script outputs `macos_01.png`, `macos_02.png`, ... inside the output folder.
 
 ## Mac App Store / TestFlight packaging (MAS)
 
-To build the MAS-signed package (0.0.9) with your provisioning profile:
+To build the MAS-signed package (0.1.0) with your provisioning profile:
 
 1) Download the MAS provisioning profile from Apple Developer (example path):  
    `~/Downloads/PromptOrchestrator_MAS_2025.provisionprofile`
 
 2) Build and package:
 ```bash
-export PROMPT_ORCHESTRATOR_VERSION=0.0.9
+export PROMPT_ORCHESTRATOR_VERSION=0.1.0
 export PROVISION_PROFILE="$HOME/Downloads/PromptOrchestrator_MAS_2025.provisionprofile"
 cd ~/tools/prompt_orchestrator
 ./build_app.command          # builds PromptOrchestrator.app

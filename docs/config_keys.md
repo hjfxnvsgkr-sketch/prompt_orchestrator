@@ -28,7 +28,7 @@ This file is the single source of truth for environment variable **names**. Keep
 | `NEXT_PUBLIC_CHECKOUT_SUCCESS_URL` | Optional success redirect override for checkout pages. | `https://app.example.com/checkout/success` |
 | `NEXT_PUBLIC_CHECKOUT_CANCEL_URL` | Optional cancel redirect override for checkout pages. | `https://app.example.com/checkout/cancel` |
 | `PO_KIOSK_ORIGIN` | Allowed origin override for kiosk/webview loads. | `app://prompt-orchestrator` |
-| `PROMPT_ORCHESTRATOR_VERSION` | Version string surfaced in health endpoints/desktop window title. | `0.0.9` |
+| `PROMPT_ORCHESTRATOR_VERSION` | Version string surfaced in health endpoints/desktop window title. | `0.1.0` |
 
 ## Media providers (image / audio)
 

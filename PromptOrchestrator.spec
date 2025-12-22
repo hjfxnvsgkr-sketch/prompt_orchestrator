@@ -15,6 +15,9 @@ hiddenimports = ["jobs_worker"]
 pathex = [str(REPO_ROOT), str(SRC_DIR)]
 if SRC_DIR.exists():
     datas.append((str(SRC_DIR), "src"))
+storekit_helper = DESKTOP_DIR / "storekit_entitlements"
+if storekit_helper.exists():
+    datas.append((str(storekit_helper), "desktop"))
 jobs_worker_path = REPO_ROOT / "jobs_worker.py"
 if jobs_worker_path.exists():
     # Place worker script at app root (Resources/.)
@@ -76,7 +79,7 @@ app = BUNDLE(
         "CFBundleName": "PromptOrchestrator",
         "CFBundleDisplayName": "Prompt Orchestrator",
         "CFBundleIconName": "AppIcon",
-        "CFBundleShortVersionString": "0.0.9",
-        "CFBundleVersion": "0.0.10",
+        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "0.1.0",
     },
 )

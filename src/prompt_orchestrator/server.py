@@ -38,6 +38,10 @@ def get_manifest() -> ManifestWriter:
     return ManifestWriter()
 
 
+def _upgrade_required(feature: str) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"error": "upgrade_required", "feature": feature})
+
+
 class JobCreate(BaseModel):
     prompt: str
     modality: Optional[str] = None
@@ -237,9 +241,9 @@ async def create_jobs(
     for item in entries:
         modality = normalize_modality(item.modality, item.prompt)
         if modality == "video" and not has_capability_video(plan):
-            raise HTTPException(status_code=403, detail="upgrade_required: video")
+            return _upgrade_required("video")
         if modality == "animation" and not has_capability_animation(plan):
-            raise HTTPException(status_code=403, detail="upgrade_required: animation")
+            return _upgrade_required("animation")
         route = item.route or pipeline.route_for(modality)
         job = queue.enqueue(
             item.prompt,

@@ -350,3 +350,8 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 ## 2025-12-19T13:58Z Desktop Coordinator
 - FACT: Kiosk UI prepped for next build: dismissable Quickstart tile, diagnostics toggle (posts to `/telemetry` when enabled), job stats counters, and a local “Recent & Presets” list.
 - FACT: Backend exposes `/telemetry` logging to `~/Downloads/PromptOrchestrator/telemetry.log` when `PO_TELEMETRY_ENABLED=1` (override path via `PO_TELEMETRY_LOG`). Disabled by default; endpoint returns `{"status": "disabled"}` when off.
+
+## 2025-12-22T06:20Z Desktop Coordinator
+- FACT: macOS bundle version is now 0.1.0 (build 0.1.0) via `PromptOrchestrator.spec`; packaging uses the same version for MAS builds.
+- FACT: `build_app.sh` compiles `desktop/storekit_entitlements.swift` into `desktop/storekit_entitlements` and the helper is bundled into the app for StoreKit 2 entitlement refresh.
+- DECISION: Studio subscription entitlements are sourced from the StoreKit helper binary; failures/defaults remain CORE to preserve v1 behavior.

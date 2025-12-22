@@ -229,8 +229,9 @@ PYTHONPATH=src python -m pytest tests
 
 Static web UI to monitor/assign jobs will land in a later iteration (hooking into the same APIs). For now use the CLI or curl to interact.
 
-## Release 0.0.9 (macOS)
+## Release 0.1.0 (macOS)
 - PyInstaller build now targets Python 3.11 to avoid macOS 26.1 stdlib signature issues (e.g., `unicodedata`).
 - Worker bootstrap runs inside the packaged app (no external Python needed); empty API keys fall back to stub outputs instead of exiting.
 - MAS packaging uses a simplified sandbox entitlements plist (network + user-selected files), Assets.car is regenerated from `assets/AppIcon1024.png`, and the provisioning profile is embedded.
+- StoreKit 2 entitlement refresh is wired for the Studio plan (manual refresh only; core visual/audio remain lifetime).
 - Support URL and review/demo notes remain in `docs/app_store_support.md` for App Store submissions.

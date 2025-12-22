@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "0.1.0",
+      "platform": "macos",
+      "channel": "mas",
+      "highlights": [
+        "StoreKit 2 entitlement refresh for the Studio plan (manual refresh only)",
+        "Video/animation remain gated behind Studio; core visual/audio are unchanged",
+        "BYOP provider configuration remains optional; stub outputs are default"
+      ],
+      "artifacts": [
+        {
+          "name": "PromptOrchestrator-MAS.pkg",
+          "path": "desktop/dist/PromptOrchestrator-MAS.pkg",
+          "build": "0.1.0",
+          "size_bytes": 25861380,
+          "sha256": "36948a4df0a660fc6471b5f8d7f45153d815f572d7459e3d86e2062ee60013f3",
+          "built_at_utc": "2025-12-22T06:11:16Z"
+        }
+      ]
+    },
+    {
       "version": "0.0.9",
       "platform": "macos",
       "channel": "mas",
@@ -19,17 +39,6 @@
           "built_at_utc": "2025-12-17T18:41:40Z"
         }
       ]
-    },
-    {
-      "version": "1.1.0",
-      "platform": "macos",
-      "channel": "mas",
-      "highlights": [
-        "Stabilized visual/audio flows",
-        "Introduced plan/entitlement layer (core vs future studio)",
-        "Video/animation modalities visible but gated (core-only build)"
-      ],
-      "artifacts": []
     }
   ]
 }

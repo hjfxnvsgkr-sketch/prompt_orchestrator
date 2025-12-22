@@ -66,6 +66,7 @@ The app starts the FastAPI server in the background and opens the kiosk UI insid
   - Modalities: Visual + Audio are enabled by default; Video + Animation are visible but locked in the core plan.
   - Image API Key / Image Endpoint: the credentials and POST endpoint for your chosen image provider. If set, visual prompts will generate real images; otherwise a local stub preview is written.
   - Audio API Key / Audio Endpoint: the credentials and POST endpoint for your chosen text-to-speech provider.
+- Use “Test Connection” for image or audio to validate your key/endpoint. It sends a lightweight probe only and does not submit jobs.
 - “Save & Start Worker” saves the settings and starts the worker; outputs land under `~/Downloads/PromptOrchestrator/output/<job_id>/`.
 - “Stop Worker” stops the background worker.
 - Video/animation remain gated in core builds and show as "coming soon" in the UI.

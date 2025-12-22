@@ -15,6 +15,7 @@ This document tracks all external URLs used for Prompt Orchestrator (support, ma
 ## Product summary
 - The current macOS build is a one-time purchase that covers visual and audio workflows. Future releases may introduce separate, optional plans for heavier video/animation workloads; existing customers keep lifetime access to the features available at the time of purchase.
 - When configured with a provider API key + endpoint, visual prompts can generate real images via an external provider; without configuration, the app falls back to local preview stubs.
+- The optional “Test Connection” button performs a lightweight endpoint probe and does not submit jobs.
 
 ## Support page copy (portable to metacortexstudio.app/support)
 

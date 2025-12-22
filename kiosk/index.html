@@ -462,12 +462,22 @@
                 <input id="imageEndpoint" placeholder="Enter your image endpoint" />
               </div>
               <div class="field">
+                <label>Image Connection</label>
+                <button class="button-secondary" onclick="testConnection('image')">Test Connection</button>
+                <p id="imageTestStatus" class="help-text"></p>
+              </div>
+              <div class="field">
                 <label for="audioApiKey">Audio API Key</label>
                 <input id="audioApiKey" type="password" placeholder="Audio API key (hidden)" autocomplete="off" />
               </div>
               <div class="field">
                 <label for="audioEndpoint">Audio Endpoint</label>
                 <input id="audioEndpoint" placeholder="Enter your audio endpoint" />
+              </div>
+              <div class="field">
+                <label>Audio Connection</label>
+                <button class="button-secondary" onclick="testConnection('audio')">Test Connection</button>
+                <p id="audioTestStatus" class="help-text"></p>
               </div>
             </div>
             <div class="worker-actions">
@@ -767,6 +777,60 @@
 
     function getApiBase() {
       return (workerApiInput?.value || defaultApiUrl || "").trim();
+    }
+
+    function setTestStatus(modality, tone, text) {
+      const el = document.getElementById(modality === "audio" ? "audioTestStatus" : "imageTestStatus");
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
+    }
+
+    const connectionMessages = {
+      missing_configuration: "Please enter both API key and endpoint.",
+      invalid_key: "Invalid API key.",
+      insufficient_credit: "Your provider account has insufficient credit.",
+      endpoint_unreachable: "Cannot reach the endpoint.",
+      rate_limited: "Rate limited by provider. Try again later.",
+      unknown_error: "Unexpected error. Check your endpoint and try again.",
+      ok: "Connection successful.",
+    };
+
+    async function testConnection(modality) {
+      const base = getApiBase();
+      if (!base) {
+        setStatus("Set API URL in Worker Control first.", "error");
+        return;
+      }
+      const imageKey = document.getElementById("imageApiKey")?.value || "";
+      const audioKey = document.getElementById("audioApiKey")?.value || "";
+      const imageEndpoint = document.getElementById("imageEndpoint")?.value || "";
+      const audioEndpoint = document.getElementById("audioEndpoint")?.value || "";
+      const apiKey = modality === "audio" ? audioKey : imageKey;
+      const endpoint = modality === "audio" ? audioEndpoint : imageEndpoint;
+
+      setTestStatus(modality, "info", "Testing connection...");
+      try {
+        const response = await fetch(`${base.replace(/\/$/, "")}/test-connection`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ modality, api_key: apiKey, endpoint }),
+        });
+        let payload = {};
+        try {
+          payload = await response.json();
+        } catch (err) {
+          payload = {};
+        }
+        if (response.ok && payload?.status === "ok") {
+          setTestStatus(modality, "success", connectionMessages.ok);
+          return;
+        }
+        const code = payload?.error || "unknown_error";
+        setTestStatus(modality, "error", connectionMessages[code] || connectionMessages.unknown_error);
+      } catch (err) {
+        setTestStatus(modality, "error", connectionMessages.endpoint_unreachable);
+      }
     }
 
     function loadSettings() {

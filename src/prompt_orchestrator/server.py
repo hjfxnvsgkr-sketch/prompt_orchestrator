@@ -6,11 +6,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+import requests
 
 from pathlib import Path
 from . import ROOT, DATA_DIR
@@ -82,6 +84,13 @@ class FailurePayload(BaseModel):
     error: str
 
 
+class TestConnectionPayload(BaseModel):
+    modality: str
+    api_key: Optional[str] = None
+    endpoint: Optional[str] = None
+    headers: Optional[Dict[str, str]] = None
+
+
 class StatsResponse(BaseModel):
     totals: Dict[str, int]
     queued: Dict[str, int]
@@ -150,6 +159,46 @@ def _job_to_response(job: Job, pipeline: PromptPipeline) -> JobResponse:
     )
 
 
+def _normalize_test_headers(api_key: str, headers: Optional[Dict[str, str]]) -> Dict[str, str]:
+    merged: Dict[str, str] = {}
+    if api_key:
+        merged["Authorization"] = f"Bearer {api_key}"
+    if headers:
+        for key, value in headers.items():
+            if key and value:
+                merged[str(key)] = str(value)
+    return merged
+
+
+def _probe_endpoint(endpoint: str, headers: Dict[str, str]) -> Tuple[Optional[requests.Response], Optional[Exception]]:
+    for method in ("OPTIONS", "HEAD"):
+        try:
+            response = requests.request(method, endpoint, headers=headers, timeout=5)
+        except requests.RequestException as exc:
+            return None, exc
+        if response.status_code == 405:
+            continue
+        return response, None
+    return response, None
+
+
+def _map_probe_response(response: Optional[requests.Response], error: Optional[Exception]) -> str:
+    if error is not None or response is None:
+        return "endpoint_unreachable"
+    status = response.status_code
+    if 200 <= status < 300:
+        return "ok"
+    if status in (401, 403):
+        return "invalid_key"
+    if status == 402:
+        return "insufficient_credit"
+    if status == 429:
+        return "rate_limited"
+    if status in (404, 405, 415):
+        return "endpoint_unreachable"
+    return "unknown_error"
+
+
 async def _process_job(job: Job, queue: JobQueue, pipeline: PromptPipeline, manifest: ManifestWriter) -> None:
     try:
         result = pipeline.process(job, preset_name=job.preset)
@@ -208,6 +257,29 @@ async def create_jobs(
     if len(created) == 1:
         return created[0]
     return JobListResponse(job_ids=[job.id for job in created], jobs=created)
+
+
+@app.post("/test-connection")
+async def test_connection(payload: TestConnectionPayload) -> JSONResponse:
+    api_key = (payload.api_key or "").strip()
+    endpoint = (payload.endpoint or "").strip()
+    if not api_key or not endpoint:
+        return JSONResponse(status_code=400, content={"error": "missing_configuration"})
+
+    headers = _normalize_test_headers(api_key, payload.headers)
+    response, error = _probe_endpoint(endpoint, headers)
+    code = _map_probe_response(response, error)
+    if code == "ok":
+        return JSONResponse(status_code=200, content={"status": "ok"})
+
+    status_map = {
+        "invalid_key": 401,
+        "insufficient_credit": 402,
+        "rate_limited": 429,
+        "endpoint_unreachable": 502,
+        "unknown_error": 520,
+    }
+    return JSONResponse(status_code=status_map.get(code, 500), content={"error": code})
 
 
 @app.get("/jobs", response_model=JobListResponse)

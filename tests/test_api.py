@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -148,3 +149,42 @@ def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> Non
         assert allowed.json()["modality"] == "video"
     finally:
         server.app.dependency_overrides = {}
+
+
+def test_test_connection_missing_configuration() -> None:
+    client = TestClient(server.app)
+    resp = client.post("/test-connection", json={"modality": "image"})
+    assert resp.status_code == 400
+    assert resp.json() == {"error": "missing_configuration"}
+
+
+def test_test_connection_ok(monkeypatch) -> None:
+    class DummyResponse:
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+
+    def fake_request(method, endpoint, headers=None, timeout=None):  # noqa: ANN001
+        return DummyResponse(200)
+
+    monkeypatch.setattr(server.requests, "request", fake_request)
+    client = TestClient(server.app)
+    resp = client.post(
+        "/test-connection",
+        json={"modality": "image", "api_key": "demo-key", "endpoint": "https://example.test"},
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
+def test_test_connection_unreachable(monkeypatch) -> None:
+    def fake_request(method, endpoint, headers=None, timeout=None):  # noqa: ANN001
+        raise requests.RequestException("boom")
+
+    monkeypatch.setattr(server.requests, "request", fake_request)
+    client = TestClient(server.app)
+    resp = client.post(
+        "/test-connection",
+        json={"modality": "audio", "api_key": "demo-key", "endpoint": "https://example.test"},
+    )
+    assert resp.status_code == 502
+    assert resp.json() == {"error": "endpoint_unreachable"}

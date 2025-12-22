@@ -126,9 +126,7 @@ def test_auto_modality_is_normalized(tmp_path: Path, monkeypatch) -> None:
 
 def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PO_PROCESS_MODE", "worker")
-    monkeypatch.setenv("PO_PLAN", "core")
-    monkeypatch.delenv("PO_ALLOW_VIDEO", raising=False)
-    monkeypatch.delenv("PO_ALLOW_ANIMATION", raising=False)
+    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "0")
     queue = JobQueue(tmp_path / "queue.json")
     pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
     manifest = ManifestWriter(tmp_path / "manifests")
@@ -160,7 +158,7 @@ def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> Non
 
 def test_video_animation_allowed_in_studio_plan(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PO_PROCESS_MODE", "worker")
-    monkeypatch.setenv("PO_PLAN", "studio")
+    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "1")
     queue = JobQueue(tmp_path / "queue.json")
     pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
     manifest = ManifestWriter(tmp_path / "manifests")

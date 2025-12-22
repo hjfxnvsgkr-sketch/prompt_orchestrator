@@ -363,3 +363,7 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 ## 2025-12-22T07:30Z Desktop Coordinator
 - FACT: macOS build number bumped to 0.1.1 (CFBundleVersion) to satisfy Transporter validation; marketing version remains 0.1.0.
 - FACT: MAS package rebuilt for 0.1.1 build with updated hash/size in release_manifest.json.
+
+## 2025-12-22T07:45Z Desktop Coordinator
+- FACT: StoreKit helper now uses a dedicated sandbox entitlements file (`desktop/entitlements_helper.plist`) that omits application identifiers so nested executables pass TestFlight validation.
+- FACT: MAS package rebuilt again for build 0.1.1 after helper entitlements update (hash/size updated in release_manifest.json).

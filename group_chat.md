@@ -983,3 +983,4 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-22 08:13] [ROLE DesktopCoordinator] > Built macOS 0.1.0 MAS package with StoreKit entitlements helper bundled; updated docs/manifest.
 [2025-12-22 08:34] [ROLE DesktopCoordinator] > Re-signed StoreKit helper with sandbox entitlements and rebuilt MAS pkg for 0.1.0 (Transporter fix).
 [2025-12-22 09:30] [ROLE DesktopCoordinator] > Bumped CFBundleVersion to 0.1.1 and rebuilt MAS pkg (Transporter version requirement).
+[2025-12-22 09:44] [ROLE DesktopCoordinator] > Added helper entitlements (no app identifier) and rebuilt MAS pkg for TestFlight nested executable validation.

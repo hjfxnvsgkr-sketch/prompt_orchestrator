@@ -14,6 +14,7 @@ PKG_OUTPUT="PromptOrchestrator-MAS.pkg"
 APP_CERT="${APP_CERT:-3rd Party Mac Developer Application: Umut Gulsen (B2ACRK58QR)}"
 INSTALLER_CERT="${INSTALLER_CERT:-3rd Party Mac Developer Installer: Umut Gulsen (B2ACRK58QR)}"
 ENTITLEMENTS="${ENTITLEMENTS:-$(dirname "$0")/entitlements.plist}"
+HELPER_ENTITLEMENTS="${HELPER_ENTITLEMENTS:-$(dirname "$0")/entitlements_helper.plist}"
 PROVISION_PROFILE="${PROVISION_PROFILE:-${MAS_PROVISION_PROFILE:-}}"
 APPICON_BASE="$(dirname "$0")/assets/AppIcon1024.png"
 
@@ -60,6 +61,14 @@ if [[ ! -f "$ENTITLEMENTS" ]]; then
 fi
 if ! /usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$ENTITLEMENTS" >/dev/null 2>&1; then
   echo "ERROR: com.apple.security.app-sandbox missing in $ENTITLEMENTS" >&2
+  exit 1
+fi
+if [[ ! -f "$HELPER_ENTITLEMENTS" ]]; then
+  echo "ERROR: Helper entitlements file not found at $HELPER_ENTITLEMENTS" >&2
+  exit 1
+fi
+if ! /usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$HELPER_ENTITLEMENTS" >/dev/null 2>&1; then
+  echo "ERROR: com.apple.security.app-sandbox missing in $HELPER_ENTITLEMENTS" >&2
   exit 1
 fi
 
@@ -241,7 +250,8 @@ find "$APP_NAME/Contents" -type f \( -perm +111 -o -name "*.dylib" -o -name "*.s
   # Only sign Mach-O files.
   if file "$bin" | grep -q "Mach-O"; then
     if [[ "$bin" == "$STOREKIT_HELPER" ]]; then
-      codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS_TO_USE" --sign "$APP_CERT" "$bin"
+      # Helper must be sandboxed but must NOT carry the app identifier (no embedded profile).
+      codesign --force --timestamp --options runtime --entitlements "$HELPER_ENTITLEMENTS" --sign "$APP_CERT" "$bin"
     else
       codesign --force --timestamp --options runtime --sign "$APP_CERT" "$bin"
     fi

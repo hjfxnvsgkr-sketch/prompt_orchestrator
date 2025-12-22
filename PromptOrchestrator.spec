@@ -80,6 +80,6 @@ app = BUNDLE(
         "CFBundleDisplayName": "Prompt Orchestrator",
         "CFBundleIconName": "AppIcon",
         "CFBundleShortVersionString": "0.1.0",
-        "CFBundleVersion": "0.1.0",
+        "CFBundleVersion": "0.1.1",
     },
 )

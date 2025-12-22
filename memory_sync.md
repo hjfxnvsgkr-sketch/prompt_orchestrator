@@ -359,3 +359,7 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 ## 2025-12-22T06:35Z Desktop Coordinator
 - FACT: `desktop/build_mas_pkg.sh` now signs the StoreKit helper with sandbox entitlements to satisfy Transporter validation for embedded executables.
 - FACT: macOS MAS package rebuilt for 0.1.0 with updated signing (StoreKit helper sandboxed).
+
+## 2025-12-22T07:30Z Desktop Coordinator
+- FACT: macOS build number bumped to 0.1.1 (CFBundleVersion) to satisfy Transporter validation; marketing version remains 0.1.0.
+- FACT: MAS package rebuilt for 0.1.1 build with updated hash/size in release_manifest.json.

@@ -1,7 +1,7 @@
 # Prompt Orchestrator Desktop Build
 
 This folder contains the pywebview-based launcher and PyInstaller build script.
-Current macOS bundle version: 0.1.0 (build 0.1.0). `build_app.sh` now pins Python 3.11 to avoid macOS 26.1 signature issues on stdlib `.so` files.
+Current macOS bundle version: 0.1.0 (build 0.1.1). `build_app.sh` now pins Python 3.11 to avoid macOS 26.1 signature issues on stdlib `.so` files.
 
 ## Environment
 

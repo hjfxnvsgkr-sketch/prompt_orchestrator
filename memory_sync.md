@@ -367,3 +367,6 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 ## 2025-12-22T07:45Z Desktop Coordinator
 - FACT: StoreKit helper now uses a dedicated sandbox entitlements file (`desktop/entitlements_helper.plist`) that omits application identifiers so nested executables pass TestFlight validation.
 - FACT: MAS package rebuilt again for build 0.1.1 after helper entitlements update (hash/size updated in release_manifest.json).
+
+## 2025-12-22T07:55Z Desktop Coordinator
+- FACT: MAS package rebuilt after helper entitlements fix; release_manifest.json updated with latest size/hash for build 0.1.1.

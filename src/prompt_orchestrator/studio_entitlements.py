@@ -7,14 +7,17 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 PLAN_CORE = "core"
 PLAN_STUDIO = "studio"
 CAPABILITIES = ("visual", "audio", "video", "animation")
 
+STUDIO_MONTHLY = "com.metacortexstudio.promptorchestrator.studio.monthly"
+STUDIO_YEARLY = "com.metacortexstudio.promptorchestrator.studio.yearly"
+STUDIO_PRODUCT_IDS = (STUDIO_MONTHLY, STUDIO_YEARLY)
+
 _TRUTHY = {"1", "true", "yes", "y", "on"}
-_FALSY = {"0", "false", "no", "n", "off"}
 _CACHE: Optional[dict] = None
 
 
@@ -45,24 +48,17 @@ def _env_plan() -> Optional[str]:
     return None
 
 
-def _env_override_plan() -> Optional[str]:
+def _dev_override_plan() -> Optional[str]:
     if not _dev_mode_enabled():
         return None
-    value = os.getenv("PO_STUDIO_ENTITLEMENT")
-    if value is None:
-        return None
-    normalized = value.strip().lower()
-    if not normalized:
-        return None
-    if normalized in _TRUTHY:
-        return PLAN_STUDIO
-    if normalized in _FALSY:
-        return PLAN_CORE
-    return None
+    return _env_plan()
 
 
 def _resolve_helper_path() -> Optional[Path]:
     root = Path(__file__).resolve().parents[2]
+    candidate = root / "desktop" / "storekit_entitlements"
+    if candidate.exists():
+        return candidate
     candidate = root / "desktop" / "storekit_entitlements.swift"
     if candidate.exists():
         return candidate
@@ -79,34 +75,53 @@ def _parse_helper_output(output: str) -> Optional[dict]:
     return None
 
 
-def _run_storekit_helper() -> dict:
-    if sys.platform != "darwin":
-        return {"plan": PLAN_CORE, "active": False, "source": "storekit2", "product_id": None, "error": "unsupported_platform"}
-    helper = _resolve_helper_path()
-    if not helper:
-        return {"plan": PLAN_CORE, "active": False, "source": "storekit2", "product_id": None, "error": "helper_missing"}
-    cmd = ["/usr/bin/xcrun", "swift", str(helper)]
-    try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
-    except Exception as exc:  # noqa: BLE001
-        return {"plan": PLAN_CORE, "active": False, "source": "storekit2", "product_id": None, "error": str(exc)}
-    data = _parse_helper_output(result.stdout or "")
-    if not data:
-        error = (result.stderr or "").strip() or f"exit_{result.returncode}"
-        return {"plan": PLAN_CORE, "active": False, "source": "storekit2", "product_id": None, "error": error}
-    plan = _normalize_plan(data.get("plan"))
-    active = bool(data.get("active")) or plan == PLAN_STUDIO
+def _default_payload(source: str = "storekit2") -> dict:
     return {
-        "plan": plan,
-        "active": active,
-        "source": data.get("source") or "storekit2",
-        "product_id": data.get("product_id"),
-        "error": data.get("error"),
+        "plan": PLAN_CORE,
+        "checked_product_ids": list(STUDIO_PRODUCT_IDS),
+        "active_product_ids": [],
+        "ts_utc": "",
+        "source": source,
     }
 
 
+def _normalize_helper_payload(data: dict) -> dict:
+    checked = set(map(str, data.get("checked_product_ids") or []))
+    checked.update(STUDIO_PRODUCT_IDS)
+    active = set(map(str, data.get("active_product_ids") or []))
+    active = active.intersection(STUDIO_PRODUCT_IDS)
+    plan = PLAN_STUDIO if active else PLAN_CORE
+    return {
+        "plan": plan,
+        "checked_product_ids": sorted(checked),
+        "active_product_ids": sorted(active),
+        "ts_utc": str(data.get("ts_utc") or ""),
+        "source": str(data.get("source") or "storekit2"),
+    }
+
+
+def _run_storekit_helper() -> dict:
+    if sys.platform != "darwin":
+        return _default_payload(source="storekit2")
+    helper = _resolve_helper_path()
+    if not helper:
+        return _default_payload(source="storekit2")
+    if helper.suffix == ".swift":
+        cmd = ["/usr/bin/xcrun", "swift", str(helper)]
+    else:
+        cmd = [str(helper)]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    except Exception:  # noqa: BLE001
+        return _default_payload(source="storekit2")
+    data = _parse_helper_output(result.stdout or "")
+    if not data:
+        return _default_payload(source="storekit2")
+    return _normalize_helper_payload(data)
+
+
 def get_plan() -> str:
-    override = _env_override_plan()
+    override = _dev_override_plan()
     if override:
         return override
     if _CACHE and _CACHE.get("plan"):
@@ -126,32 +141,48 @@ def has_capability(capability: str) -> bool:
 
 def snapshot() -> dict:
     plan = get_plan()
+    checked = set(STUDIO_PRODUCT_IDS)
+    active = set()
+    ts_utc = ""
+    source = None
+    if _CACHE:
+        checked.update(map(str, _CACHE.get("checked_product_ids", [])))
+        active.update(map(str, _CACHE.get("active_product_ids", [])))
+        ts_utc = str(_CACHE.get("ts_utc") or "")
+        source = _CACHE.get("source")
     return {
         "plan": plan,
-        "capabilities": {cap: has_capability(cap) for cap in CAPABILITIES},
+        "capabilities": {cap: (cap in ("visual", "audio") or plan == PLAN_STUDIO) for cap in CAPABILITIES},
+        "checked_product_ids": sorted(checked),
+        "active_product_ids": sorted(active.intersection(STUDIO_PRODUCT_IDS)),
+        "ts_utc": ts_utc,
+        "source": source,
     }
 
 
 def refresh_entitlements() -> dict:
     global _CACHE  # noqa: PLW0603
-    override = _env_override_plan()
+    override = _dev_override_plan()
     if override:
-        _CACHE = {
+        data = {
             "plan": override,
-            "active": override == PLAN_STUDIO,
+            "checked_product_ids": list(STUDIO_PRODUCT_IDS),
+            "active_product_ids": list(STUDIO_PRODUCT_IDS) if override == PLAN_STUDIO else [],
+            "ts_utc": "",
             "source": "dev_override",
-            "product_id": None,
-            "error": None,
         }
-        data = _CACHE
     else:
         data = _run_storekit_helper()
-        _CACHE = data
+    _CACHE = data
+    plan = _normalize_plan(data.get("plan"))
+    checked = set(map(str, data.get("checked_product_ids", [])))
+    checked.update(STUDIO_PRODUCT_IDS)
+    active = set(map(str, data.get("active_product_ids", []))).intersection(STUDIO_PRODUCT_IDS)
     return {
-        "plan": _normalize_plan(data.get("plan")),
-        "capabilities": {cap: has_capability(cap) for cap in CAPABILITIES},
-        "active": bool(data.get("active")),
+        "plan": plan,
+        "capabilities": {cap: (cap in ("visual", "audio") or plan == PLAN_STUDIO) for cap in CAPABILITIES},
+        "checked_product_ids": sorted(checked),
+        "active_product_ids": sorted(active),
+        "ts_utc": str(data.get("ts_utc") or ""),
         "source": data.get("source"),
-        "product_id": data.get("product_id"),
-        "error": data.get("error"),
     }

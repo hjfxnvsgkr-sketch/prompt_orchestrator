@@ -1,24 +1,46 @@
-# v2 Studio Subscription Plan (macOS)
+# V2 Studio Subscription Plan (StoreKit 2)
 
-## Core (v1 promise)
+## Non-negotiable invariants
 
-- Core is the one-time purchase included in the current App Store build.
-- Core users keep lifetime access to **visual** and **audio** workflows.
-- Core does **not** include video or animation.
+- Core (v1) users keep **visual + audio** lifetime access.
+- Studio subscription unlocks **video + animation** only.
+- BYOP remains strict: no provider lock-in.
+- StoreKit must never run automatically on launch.
 
-## Studio (subscription)
+## Products (auto-renewable subscriptions)
 
-- Studio is a future subscription tier.
-- Studio unlocks **video** and **animation** only.
-- If a Studio subscription expires or is cancelled, video/animation are disabled, but core visual/audio remain available.
+Studio is **ACTIVE** if **either** product is active:
 
-## Implementation notes (v2-studio branch)
+- Monthly: `com.metacortexstudio.promptorchestrator.studio.monthly`
+- Yearly: `com.metacortexstudio.promptorchestrator.studio.yearly`
 
-- Entitlements default to **CORE** when subscription status cannot be determined.
-- The StoreKit 2 helper checks a single subscription product ID:
-  - `com.metacortexstudio.promptorchestrator.studio.monthly` (placeholder; update when live).
-- The helper lives at `desktop/storekit_entitlements.swift` and returns JSON for the app to parse.
-- A dev override is available only when `PO_DEV_MODE=1` via `PO_STUDIO_ENTITLEMENT`:
-  - `1` forces Studio entitlements
-  - `0` forces Core entitlements
-- StoreKit validation runs only when the user clicks “Restore Purchases / Refresh Entitlements”.
+## Entitlements JSON contract
+
+Refresh responses must include both IDs:
+
+- `checked_product_ids`: monthly + yearly
+- `active_product_ids`: subset of those
+- `plan`: `"studio"` if any active, else `"core"`
+- `ts_utc`: ISO-8601 timestamp
+- `source`: `"storekit2"` or `"dev_override"`
+
+## StoreKit execution policy
+
+StoreKit 2 checks are invoked **only** when the user clicks:
+
+- “Restore Purchases / Refresh Entitlements”
+
+No StoreKit calls on app launch.
+
+Helper entrypoint:
+
+- `desktop/storekit_entitlements.swift` (optional compiled binary: `desktop/storekit_entitlements`)
+
+## Dev override (local only)
+
+Enable `PO_DEV_MODE=1`, then set:
+
+- `PO_PLAN=studio` to force Studio
+- `PO_PLAN=core` to force Core
+
+Default remains `PO_PLAN=core`.

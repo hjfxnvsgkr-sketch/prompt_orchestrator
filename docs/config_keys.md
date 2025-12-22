@@ -10,11 +10,10 @@ This file is the single source of truth for environment variable **names**. Keep
 | `PO_API_KEY` | Optional bearer/API key for authenticated backend calls. | `po_live_example` |
 | `PO_HOST` | Host override for local worker smoke tests (`scripts/test_worker.py`). | `http://localhost:8060` |
 | `PO_PROCESS_MODE` | Backend processing mode (`pipeline` inline stub vs `worker` queue + jobs_worker). | `worker` |
-| `PO_PLAN` | Plan name for entitlement gates (`core` or `studio`, default `core`). | `core` |
+| `PO_PLAN` | Active plan name for entitlement gates (`core` or `studio`, default `core`); in dev mode (`PO_DEV_MODE=1`) this can be forced without StoreKit. | `core` |
 | `PO_ALLOW_VIDEO` | Dev/test override to allow video modality even on the core plan. | `1` |
 | `PO_ALLOW_ANIMATION` | Dev/test override to allow animation modality even on the core plan. | `1` |
-| `PO_STUDIO_ENTITLEMENT` | Dev/test override for Studio subscription (`1` forces studio, `0` forces core) when `PO_DEV_MODE=1`. | `1` |
-| `PO_DEV_MODE` | Enables dev-only entitlement overrides (e.g., `PO_STUDIO_ENTITLEMENT`). | `1` |
+| `PO_DEV_MODE` | Enables dev-only entitlement overrides (e.g., forcing `PO_PLAN`). | `1` |
 | `PROMPT_ORCHESTRATOR_WEBHOOK_SECRET` | Shared secret for orchestrator webhook handler (backend). | `super-secret-token` |
 | `PO_TELEMETRY_ENABLED` | `"1"` enables `/telemetry` logging to disk (no external calls). | `1` |
 | `PO_TELEMETRY_LOG` | Telemetry log path (defaults to `~/Downloads/PromptOrchestrator/telemetry.log`). | `/tmp/po_telemetry.log` |

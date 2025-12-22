@@ -370,3 +370,6 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 
 ## 2025-12-22T07:55Z Desktop Coordinator
 - FACT: MAS package rebuilt after helper entitlements fix; release_manifest.json updated with latest size/hash for build 0.1.1.
+
+## 2025-12-22T08:00Z Desktop Coordinator
+- FACT: macOS build number bumped to 0.1.2 after Transporter rejection for build 0.1.1; MAS package rebuilt and release_manifest.json updated.

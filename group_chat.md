@@ -985,3 +985,4 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-22 09:30] [ROLE DesktopCoordinator] > Bumped CFBundleVersion to 0.1.1 and rebuilt MAS pkg (Transporter version requirement).
 [2025-12-22 09:44] [ROLE DesktopCoordinator] > Added helper entitlements (no app identifier) and rebuilt MAS pkg for TestFlight nested executable validation.
 [2025-12-22 09:53] [ROLE DesktopCoordinator] > Rebuilt MAS pkg after helper entitlements fix; refreshed release_manifest.json for build 0.1.1.
+[2025-12-22 10:04] [ROLE DesktopCoordinator] > Bumped build to 0.1.2 and rebuilt MAS pkg after Transporter version rejection.

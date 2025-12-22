@@ -28,12 +28,17 @@ def has_capability_animation(plan: str) -> bool:
 
 
 def snapshot() -> dict:
-    plan = read_plan_from_env()
+    data = studio.snapshot()
+    plan = data.get("plan", PLAN_CORE)
     return {
         "plan": plan,
         "allow_video": plan == PLAN_STUDIO,
         "allow_animation": plan == PLAN_STUDIO,
-        "capabilities": {cap: has_capability(plan, cap) for cap in CAPABILITIES},
+        "capabilities": data.get("capabilities") or {cap: has_capability(plan, cap) for cap in CAPABILITIES},
+        "checked_product_ids": data.get("checked_product_ids", []),
+        "active_product_ids": data.get("active_product_ids", []),
+        "ts_utc": data.get("ts_utc", ""),
+        "source": data.get("source"),
     }
 
 

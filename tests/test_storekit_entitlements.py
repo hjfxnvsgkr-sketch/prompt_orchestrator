@@ -22,7 +22,7 @@ class DummyResult:
 def test_refresh_entitlements_uses_helper_output(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(studio_entitlements, "_CACHE", None)
     monkeypatch.delenv("PO_DEV_MODE", raising=False)
-    monkeypatch.delenv("PO_STUDIO_ENTITLEMENT", raising=False)
+    monkeypatch.delenv("PO_PLAN", raising=False)
     monkeypatch.setattr(studio_entitlements.sys, "platform", "darwin")
 
     helper_path = tmp_path / "storekit_entitlements.swift"
@@ -31,10 +31,13 @@ def test_refresh_entitlements_uses_helper_output(monkeypatch, tmp_path: Path) ->
 
     payload = {
         "plan": "studio",
-        "active": True,
+        "checked_product_ids": [
+            studio_entitlements.STUDIO_MONTHLY,
+            studio_entitlements.STUDIO_YEARLY,
+        ],
+        "active_product_ids": [studio_entitlements.STUDIO_MONTHLY],
+        "ts_utc": "2025-01-01T00:00:00Z",
         "source": "storekit2",
-        "product_id": "com.example.studio",
-        "error": None,
     }
     stdout = json.dumps(payload)
 
@@ -45,7 +48,8 @@ def test_refresh_entitlements_uses_helper_output(monkeypatch, tmp_path: Path) ->
 
     data = studio_entitlements.refresh_entitlements()
     assert data["plan"] == "studio"
-    assert data["active"] is True
+    assert studio_entitlements.STUDIO_MONTHLY in data["active_product_ids"]
+    assert studio_entitlements.STUDIO_YEARLY in data["checked_product_ids"]
     assert data["capabilities"]["video"] is True
     assert data["capabilities"]["animation"] is True
 
@@ -53,7 +57,7 @@ def test_refresh_entitlements_uses_helper_output(monkeypatch, tmp_path: Path) ->
 def test_refresh_entitlements_handles_bad_output(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(studio_entitlements, "_CACHE", None)
     monkeypatch.delenv("PO_DEV_MODE", raising=False)
-    monkeypatch.delenv("PO_STUDIO_ENTITLEMENT", raising=False)
+    monkeypatch.delenv("PO_PLAN", raising=False)
     monkeypatch.setattr(studio_entitlements.sys, "platform", "darwin")
 
     helper_path = tmp_path / "storekit_entitlements.swift"
@@ -67,4 +71,15 @@ def test_refresh_entitlements_handles_bad_output(monkeypatch, tmp_path: Path) ->
 
     data = studio_entitlements.refresh_entitlements()
     assert data["plan"] == "core"
-    assert data["error"] in {"boom", "exit_1"}
+    assert data["active_product_ids"] == []
+    assert studio_entitlements.STUDIO_MONTHLY in data["checked_product_ids"]
+
+
+def test_refresh_entitlements_uses_dev_override(monkeypatch) -> None:
+    monkeypatch.setattr(studio_entitlements, "_CACHE", None)
+    monkeypatch.setenv("PO_DEV_MODE", "1")
+    monkeypatch.setenv("PO_PLAN", "studio")
+    data = studio_entitlements.refresh_entitlements()
+    assert data["plan"] == "studio"
+    assert studio_entitlements.STUDIO_MONTHLY in data["active_product_ids"]
+    assert data["source"] == "dev_override"

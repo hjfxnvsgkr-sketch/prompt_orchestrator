@@ -14,7 +14,7 @@ from prompt_orchestrator import entitlements  # type: ignore  # noqa: E402
 def test_default_core_plan(monkeypatch) -> None:
     monkeypatch.setattr(entitlements.studio, "_CACHE", None)
     monkeypatch.delenv("PO_DEV_MODE", raising=False)
-    monkeypatch.delenv("PO_STUDIO_ENTITLEMENT", raising=False)
+    monkeypatch.delenv("PO_PLAN", raising=False)
     plan = entitlements.read_plan_from_env()
     assert plan == "core"
     assert entitlements.has_capability(plan, "visual")
@@ -26,7 +26,7 @@ def test_default_core_plan(monkeypatch) -> None:
 def test_forced_studio_plan(monkeypatch) -> None:
     monkeypatch.setattr(entitlements.studio, "_CACHE", None)
     monkeypatch.setenv("PO_DEV_MODE", "1")
-    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "1")
+    monkeypatch.setenv("PO_PLAN", "studio")
     plan = entitlements.read_plan_from_env()
     assert plan == "studio"
     assert entitlements.has_capability_video(plan)
@@ -36,7 +36,7 @@ def test_forced_studio_plan(monkeypatch) -> None:
 def test_forced_core_plan(monkeypatch) -> None:
     monkeypatch.setattr(entitlements.studio, "_CACHE", None)
     monkeypatch.setenv("PO_DEV_MODE", "1")
-    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "0")
+    monkeypatch.setenv("PO_PLAN", "core")
     plan = entitlements.read_plan_from_env()
     assert plan == "core"
     assert not entitlements.has_capability(plan, "video")
@@ -46,6 +46,6 @@ def test_forced_core_plan(monkeypatch) -> None:
 def test_unknown_plan_defaults_to_core(monkeypatch) -> None:
     monkeypatch.setattr(entitlements.studio, "_CACHE", None)
     monkeypatch.setenv("PO_DEV_MODE", "1")
-    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "enterprise")
+    monkeypatch.setenv("PO_PLAN", "enterprise")
     plan = entitlements.read_plan_from_env()
     assert plan == "core"

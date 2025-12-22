@@ -1,53 +1,78 @@
 import Foundation
 import StoreKit
 
-let studioProductId = "com.metacortexstudio.promptorchestrator.studio.monthly"
+let studioMonthly = "com.metacortexstudio.promptorchestrator.studio.monthly"
+let studioYearly = "com.metacortexstudio.promptorchestrator.studio.yearly"
+let studioProductIds: Set<String> = [studioMonthly, studioYearly]
+
+struct EntitlementJSON: Codable {
+    let plan: String
+    let checked_product_ids: [String]
+    let active_product_ids: [String]
+    let ts_utc: String
+    let source: String
+}
+
+func isoUTCNow() -> String {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter.string(from: Date())
+}
 
 @main
-struct StoreKitEntitlements {
+struct StoreKitEntitlementsCLI {
     static func main() async {
-        var active = false
-        var errorMessage: String? = nil
-
         do {
-            let now = Date()
-            for await result in Transaction.currentEntitlements {
-                switch result {
-                case .verified(let transaction):
-                    guard transaction.productID == studioProductId else { continue }
-                    if transaction.isUpgraded { continue }
-                    if transaction.revocationDate != nil { continue }
-                    if let expiration = transaction.expirationDate, expiration < now { continue }
-                    active = true
-                case .unverified(_, _):
-                    continue
-                }
-                if active {
-                    break
-                }
-            }
+            let active = try await activeStudioEntitlements()
+            let plan = active.isEmpty ? "core" : "studio"
+            let payload = EntitlementJSON(
+                plan: plan,
+                checked_product_ids: Array(studioProductIds).sorted(),
+                active_product_ids: Array(active).sorted(),
+                ts_utc: isoUTCNow(),
+                source: "storekit2"
+            )
+            let data = try JSONEncoder().encode(payload)
+            FileHandle.standardOutput.write(data)
         } catch {
-            errorMessage = String(describing: error)
+            let payload = EntitlementJSON(
+                plan: "core",
+                checked_product_ids: Array(studioProductIds).sorted(),
+                active_product_ids: [],
+                ts_utc: isoUTCNow(),
+                source: "storekit2"
+            )
+            if let data = try? JSONEncoder().encode(payload) {
+                FileHandle.standardOutput.write(data)
+            }
+            let message = "[storekit_entitlements] error: \(error)\n"
+            if let errData = message.data(using: .utf8) {
+                FileHandle.standardError.write(errData)
+            }
+        }
+    }
+
+    static func activeStudioEntitlements() async throws -> Set<String> {
+        var active: Set<String> = []
+        let now = Date()
+
+        for await result in Transaction.currentEntitlements {
+            let transaction: Transaction
+            switch result {
+            case .verified(let verified):
+                transaction = verified
+            case .unverified(_, _):
+                continue
+            }
+
+            guard studioProductIds.contains(transaction.productID) else { continue }
+            if transaction.isUpgraded { continue }
+            if transaction.revocationDate != nil { continue }
+            if let expiration = transaction.expirationDate, expiration <= now { continue }
+
+            active.insert(transaction.productID)
         }
 
-        let plan = active ? "studio" : "core"
-        let payload: [String: Any] = [
-            "plan": plan,
-            "active": active,
-            "source": "storekit2",
-            "product_id": studioProductId,
-            "error": errorMessage ?? NSNull(),
-        ]
-
-        do {
-            let data = try JSONSerialization.data(withJSONObject: payload, options: [])
-            if let json = String(data: data, encoding: .utf8) {
-                print(json)
-            } else {
-                print("{\"plan\":\"core\",\"active\":false,\"source\":\"storekit2\",\"product_id\":\"\(studioProductId)\",\"error\":\"encode_failed\"}")
-            }
-        } catch {
-            print("{\"plan\":\"core\",\"active\":false,\"source\":\"storekit2\",\"product_id\":\"\(studioProductId)\",\"error\":\"encode_failed\"}")
-        }
+        return active
     }
 }

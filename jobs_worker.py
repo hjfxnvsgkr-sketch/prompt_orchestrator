@@ -9,6 +9,7 @@ threaded to preserve order and respect external rate limits.
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
 import os
 import sys
@@ -238,7 +239,7 @@ def process_job(
     target_dir = _resolve_output_dir(job)
     try:
         if route == "image_orchestrator":
-            result_path = anyio.run(render_image, prompt, job_id, target_dir, dry_run=dry_run)
+            result_path = anyio.run(functools.partial(render_image, prompt, job_id, target_dir, dry_run=dry_run))
             result = str(result_path)
         elif route == "audio_processing":
             audio_path = target_dir / "audio.mp3"

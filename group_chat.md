@@ -981,3 +981,4 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-21 21:04] [ROLE DesktopCoordinator] > Ran pytest (entitlements/classifier/api) + smoke_test_backend; build_app.sh completed successfully.
 [2025-12-21 21:48] [ROLE DesktopCoordinator] > Wired visual pipeline to real image provider (env-based) with stub fallback; Worker Control now sends IMAGE_API_KEY/IMAGE_AI_ENDPOINT via env.
 [2025-12-22 08:13] [ROLE DesktopCoordinator] > Built macOS 0.1.0 MAS package with StoreKit entitlements helper bundled; updated docs/manifest.
+[2025-12-22 08:34] [ROLE DesktopCoordinator] > Re-signed StoreKit helper with sandbox entitlements and rebuilt MAS pkg for 0.1.0 (Transporter fix).

@@ -14,9 +14,9 @@
           "name": "PromptOrchestrator-MAS.pkg",
           "path": "desktop/dist/PromptOrchestrator-MAS.pkg",
           "build": "0.1.0",
-          "size_bytes": 25861380,
-          "sha256": "36948a4df0a660fc6471b5f8d7f45153d815f572d7459e3d86e2062ee60013f3",
-          "built_at_utc": "2025-12-22T06:11:16Z"
+          "size_bytes": 25861779,
+          "sha256": "eb36611e3099c265de47ab1101a8ca7f190bc41817b6b54b2bd92f8e8c021f69",
+          "built_at_utc": "2025-12-22T06:33:41Z"
         }
       ]
     },

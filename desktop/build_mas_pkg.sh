@@ -58,6 +58,10 @@ if [[ ! -f "$ENTITLEMENTS" ]]; then
   echo "ERROR: Entitlements file not found at $ENTITLEMENTS" >&2
   exit 1
 fi
+if ! /usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$ENTITLEMENTS" >/dev/null 2>&1; then
+  echo "ERROR: com.apple.security.app-sandbox missing in $ENTITLEMENTS" >&2
+  exit 1
+fi
 
 # Icon check
 icon_name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$PLIST_PATH" 2>/dev/null || true)
@@ -232,10 +236,15 @@ if [[ -f "$APP_NAME/Contents/embedded.provisionprofile" ]]; then
 fi
 
 echo "Signing nested executables and dylibs..."
+STOREKIT_HELPER="$APP_NAME/Contents/Frameworks/desktop/storekit_entitlements"
 find "$APP_NAME/Contents" -type f \( -perm +111 -o -name "*.dylib" -o -name "*.so" \) | while read -r bin; do
   # Only sign Mach-O files.
   if file "$bin" | grep -q "Mach-O"; then
-    codesign --force --timestamp --options runtime --sign "$APP_CERT" "$bin"
+    if [[ "$bin" == "$STOREKIT_HELPER" ]]; then
+      codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS_TO_USE" --sign "$APP_CERT" "$bin"
+    else
+      codesign --force --timestamp --options runtime --sign "$APP_CERT" "$bin"
+    fi
   fi
 done
 

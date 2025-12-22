@@ -355,3 +355,7 @@ FACT: Apple review (macOS 26.1) reported 0.0.8 exiting after “Save & Start Wor
 - FACT: macOS bundle version is now 0.1.0 (build 0.1.0) via `PromptOrchestrator.spec`; packaging uses the same version for MAS builds.
 - FACT: `build_app.sh` compiles `desktop/storekit_entitlements.swift` into `desktop/storekit_entitlements` and the helper is bundled into the app for StoreKit 2 entitlement refresh.
 - DECISION: Studio subscription entitlements are sourced from the StoreKit helper binary; failures/defaults remain CORE to preserve v1 behavior.
+
+## 2025-12-22T06:35Z Desktop Coordinator
+- FACT: `desktop/build_mas_pkg.sh` now signs the StoreKit helper with sandbox entitlements to satisfy Transporter validation for embedded executables.
+- FACT: macOS MAS package rebuilt for 0.1.0 with updated signing (StoreKit helper sandboxed).

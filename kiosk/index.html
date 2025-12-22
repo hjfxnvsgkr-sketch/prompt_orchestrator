@@ -454,6 +454,14 @@
                 <p id="modalityGateNote" class="help-text">Video &amp; animation require the Studio plan (coming soon).</p>
               </div>
               <div class="field">
+                <label>Plan</label>
+                <div class="inline-actions">
+                  <span id="planLabel" class="pill">CORE</span>
+                  <button class="button-secondary" onclick="refreshEntitlements()">Restore Purchases / Refresh Entitlements</button>
+                </div>
+                <p class="help-text">Video &amp; animation unlock with the Studio plan. Core keeps visual/audio lifetime.</p>
+              </div>
+              <div class="field">
                 <label for="imageApiKey">Image API Key</label>
                 <input id="imageApiKey" type="password" placeholder="Image API key (hidden)" autocomplete="off" />
               </div>
@@ -623,6 +631,12 @@
         ? "Video & animation enabled for this plan."
         : "Video & animation require the Studio plan (coming soon).";
 
+      const planLabel = document.getElementById("planLabel");
+      if (planLabel) {
+        const planText = (entitlementsState?.plan || "core").toUpperCase();
+        planLabel.textContent = planText;
+      }
+
       const gateNote = document.getElementById("modalityGateNote");
       if (gateNote) gateNote.textContent = noteText;
       const promptNote = document.getElementById("promptGateNote");
@@ -653,17 +667,32 @@
     }
 
     async function loadEntitlements() {
+      await refreshEntitlements(true);
+    }
+
+    async function refreshEntitlements(silent = false) {
       try {
-        if (window.pywebview?.api?.get_entitlements) {
-          const data = await window.pywebview.api.get_entitlements();
-          if (data && typeof data === "object") {
-            entitlementsState = { ...entitlementsState, ...data };
+        let data = null;
+        if (window.pywebview?.api?.refresh_entitlements) {
+          data = await window.pywebview.api.refresh_entitlements();
+        } else if (window.pywebview?.api?.get_entitlements) {
+          data = await window.pywebview.api.get_entitlements();
+        }
+        if (data && typeof data === "object") {
+          entitlementsState = { ...entitlementsState, ...data };
+          updateModalityGateUI();
+          if (!silent) {
+            setStatus("Entitlements refreshed.", "success");
           }
+          return;
         }
       } catch (err) {
-        console.warn("Failed to load entitlements", err);
+        console.warn("Failed to refresh entitlements", err);
       }
       updateModalityGateUI();
+      if (!silent) {
+        setStatus("Entitlements unavailable; using CORE.", "error");
+      }
     }
 
     function renderOnboarding() {

@@ -176,6 +176,7 @@ class WorkerAPI:
         env.setdefault("PO_OUTPUT_ROOT", str(downloads_root / "output"))
         env.setdefault("PO_WORKER_LOG", str(downloads_root / "jobs_worker.log"))
         env["PO_PLAN"] = plan
+        env["PO_STUDIO_ENTITLEMENT"] = "1" if plan == "studio" else "0"
         env["PO_ALLOW_VIDEO"] = os.environ.get("PO_ALLOW_VIDEO", "0")
         env["PO_ALLOW_ANIMATION"] = os.environ.get("PO_ALLOW_ANIMATION", "0")
         # Ensure worker can import prompt_orchestrator when running from a bundled app.
@@ -208,6 +209,14 @@ class WorkerAPI:
         return "Worker stopped"
 
     def get_entitlements(self) -> dict:
+        return _entitlement_snapshot()
+
+    def refresh_entitlements(self) -> dict:
+        try:
+            if hasattr(entitlements, "refresh_entitlements"):
+                return entitlements.refresh_entitlements()
+        except Exception:
+            pass
         return _entitlement_snapshot()
 
 

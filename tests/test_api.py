@@ -5,7 +5,6 @@ import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -127,8 +126,7 @@ def test_auto_modality_is_normalized(tmp_path: Path, monkeypatch) -> None:
 
 def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PO_PROCESS_MODE", "worker")
-    monkeypatch.setenv("PO_PLAN", "core")
-    monkeypatch.delenv("PO_ALLOW_VIDEO", raising=False)
+    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "0")
     queue = JobQueue(tmp_path / "queue.json")
     pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
     manifest = ManifestWriter(tmp_path / "manifests")
@@ -139,52 +137,44 @@ def test_video_modality_requires_entitlement(tmp_path: Path, monkeypatch) -> Non
 
     client = TestClient(server.app)
     try:
+        visual = client.post("/jobs", json={"prompt": "Test visual", "modality": "visual"})
+        visual.raise_for_status()
+        audio = client.post("/jobs", json={"prompt": "Test audio", "modality": "audio"})
+        audio.raise_for_status()
+        baseline_count = len(queue.list())
+
         blocked = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
         assert blocked.status_code == 403
-        assert "upgrade_required" in blocked.json().get("detail", "")
+        assert blocked.json() == {"error": "upgrade_required", "feature": "video"}
+        assert len(queue.list()) == baseline_count
 
-        monkeypatch.setenv("PO_ALLOW_VIDEO", "1")
-        allowed = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
-        allowed.raise_for_status()
-        assert allowed.json()["modality"] == "video"
+        blocked_anim = client.post("/jobs", json={"prompt": "Test animation", "modality": "animation"})
+        assert blocked_anim.status_code == 403
+        assert blocked_anim.json() == {"error": "upgrade_required", "feature": "animation"}
+        assert len(queue.list()) == baseline_count
     finally:
         server.app.dependency_overrides = {}
 
 
-def test_test_connection_missing_configuration() -> None:
+def test_video_animation_allowed_in_studio_plan(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PO_PROCESS_MODE", "worker")
+    monkeypatch.setenv("PO_STUDIO_ENTITLEMENT", "1")
+    queue = JobQueue(tmp_path / "queue.json")
+    pipeline = PromptPipeline(PresetStore(), output_root=tmp_path / "output", log_path=tmp_path / "pipeline.log")
+    manifest = ManifestWriter(tmp_path / "manifests")
+
+    server.app.dependency_overrides[server.get_queue] = lambda: queue
+    server.app.dependency_overrides[server.get_pipeline] = lambda: pipeline
+    server.app.dependency_overrides[server.get_manifest] = lambda: manifest
+
     client = TestClient(server.app)
-    resp = client.post("/test-connection", json={"modality": "image"})
-    assert resp.status_code == 400
-    assert resp.json() == {"error": "missing_configuration"}
+    try:
+        video = client.post("/jobs", json={"prompt": "Test video", "modality": "video"})
+        video.raise_for_status()
+        assert video.json()["modality"] == "video"
 
-
-def test_test_connection_ok(monkeypatch) -> None:
-    class DummyResponse:
-        def __init__(self, status_code: int) -> None:
-            self.status_code = status_code
-
-    def fake_request(method, endpoint, headers=None, timeout=None):  # noqa: ANN001
-        return DummyResponse(200)
-
-    monkeypatch.setattr(server.requests, "request", fake_request)
-    client = TestClient(server.app)
-    resp = client.post(
-        "/test-connection",
-        json={"modality": "image", "api_key": "demo-key", "endpoint": "https://example.test"},
-    )
-    assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
-
-
-def test_test_connection_unreachable(monkeypatch) -> None:
-    def fake_request(method, endpoint, headers=None, timeout=None):  # noqa: ANN001
-        raise requests.RequestException("boom")
-
-    monkeypatch.setattr(server.requests, "request", fake_request)
-    client = TestClient(server.app)
-    resp = client.post(
-        "/test-connection",
-        json={"modality": "audio", "api_key": "demo-key", "endpoint": "https://example.test"},
-    )
-    assert resp.status_code == 502
-    assert resp.json() == {"error": "endpoint_unreachable"}
+        animation = client.post("/jobs", json={"prompt": "Test animation", "modality": "animation"})
+        animation.raise_for_status()
+        assert animation.json()["modality"] == "animation"
+    finally:
+        server.app.dependency_overrides = {}

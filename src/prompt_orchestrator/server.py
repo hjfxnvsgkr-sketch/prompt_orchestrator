@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
@@ -17,6 +18,7 @@ from pathlib import Path
 from . import ROOT, DATA_DIR
 from .classifier import normalize_modality
 from .entitlements import read_plan_from_env, has_capability_animation, has_capability_video
+from . import studio_entitlements
 from .jobs import Job, JobQueue, JobStatus, ManifestWriter
 from .pipeline import PromptPipeline
 from .presets import PresetStore
@@ -89,6 +91,33 @@ class StatsResponse(BaseModel):
     in_progress: Dict[str, int]
     completed: Dict[str, int]
     failed: Dict[str, int]
+
+
+class StudioPurchaseRequest(BaseModel):
+    product_id: str
+
+
+def _studio_stub(message: str) -> dict:
+    ts_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return {
+        "ok": False,
+        "message": message,
+        "plan": "core",
+        "active_product_ids": [],
+        "checked_product_ids": [
+            studio_entitlements.STUDIO_MONTHLY,
+            studio_entitlements.STUDIO_YEARLY,
+        ],
+        "ts_utc": ts_utc,
+        "source": "stub",
+    }
+
+
+def _studio_action(action: str, product_id: Optional[str] = None) -> dict:
+    try:
+        return studio_entitlements.run_storekit_action(action, product_id=product_id)
+    except Exception:
+        return _studio_stub("StoreKit action failed.")
 
 
 app = FastAPI(title="Prompt Orchestrator Windows API")
@@ -172,6 +201,21 @@ async def root() -> Dict[str, str]:
 @app.get("/health")
 async def health() -> Dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/studio/refresh-entitlements")
+async def studio_refresh_entitlements() -> dict:
+    return _studio_action("refresh")
+
+
+@app.post("/studio/restore")
+async def studio_restore() -> dict:
+    return _studio_action("restore")
+
+
+@app.post("/studio/purchase")
+async def studio_purchase(payload: StudioPurchaseRequest) -> dict:
+    return _studio_action("purchase", product_id=payload.product_id)
 
 
 @app.post("/jobs", response_model=JobResponse | JobListResponse)

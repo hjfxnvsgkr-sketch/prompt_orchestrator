@@ -25,6 +25,7 @@ dist/
 desktop/build/
 desktop/dist/
 desktop/_internal/
+desktop/storekit_entitlements
 app_release/
 
 # Runtime state

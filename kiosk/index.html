@@ -330,6 +330,48 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 20, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .modal-backdrop.active {
+      display: flex;
+    }
+    .modal-card {
+      background: rgba(15, 22, 35, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 20px;
+      width: min(520px, 92vw);
+      box-shadow: 0 20px 60px rgba(8, 15, 37, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-card h3 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .modal-actions .button-secondary {
+      background: #1f2937;
+    }
+    .modal-status {
+      font-size: 0.9rem;
+      color: #cbd5f5;
+      min-height: 20px;
+    }
     @media (min-width: 960px) {
       .kiosk-row {
         display: flex;
@@ -412,10 +454,10 @@
                   <option value="">Auto</option>
                   <option value="visual">Visual</option>
                   <option value="audio">Audio</option>
-                  <option value="animation" disabled>Animation (coming soon)</option>
-                  <option value="video" disabled>Video (coming soon)</option>
+                  <option value="animation">Animation</option>
+                  <option value="video">Video</option>
                 </select>
-                <p id="promptGateNote" class="help-text">Video &amp; animation require the Studio plan (coming soon).</p>
+                <p id="promptGateNote" class="help-text">Video &amp; animation require the Studio plan.</p>
               </div>
               <div>
                 <label for="promptSubmitter">Submitter</label>
@@ -448,16 +490,16 @@
                 <div class="modality-options">
                   <label><input type="checkbox" id="modalityVisual" checked /> Visual</label>
                   <label><input type="checkbox" id="modalityAudio" checked /> Audio</label>
-                  <label class="locked-option"><input type="checkbox" id="modalityAnimation" disabled /> Animation</label>
-                  <label class="locked-option"><input type="checkbox" id="modalityVideo" disabled /> Video</label>
+                  <label class="locked-option"><input type="checkbox" id="modalityAnimation" /> Animation</label>
+                  <label class="locked-option"><input type="checkbox" id="modalityVideo" /> Video</label>
                 </div>
-                <p id="modalityGateNote" class="help-text">Video &amp; animation require the Studio plan (coming soon).</p>
+                <p id="modalityGateNote" class="help-text">Video &amp; animation require the Studio plan.</p>
               </div>
               <div class="field">
                 <label>Plan</label>
                 <div class="inline-actions">
                   <span id="planLabel" class="pill">CORE</span>
-                  <button class="button-secondary" onclick="refreshEntitlements()">Restore Purchases / Refresh Entitlements</button>
+                  <button class="button-secondary" onclick="handleRestorePurchases()">Restore Purchases / Refresh Entitlements</button>
                 </div>
                 <p class="help-text">Video &amp; animation unlock with the Studio plan. Core keeps visual/audio lifetime.</p>
               </div>
@@ -548,6 +590,22 @@
     </div>
   </main>
 
+  <div id="studioModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="studioModalTitle">
+      <h3 id="studioModalTitle">Requires Studio subscription</h3>
+      <p class="help-text" id="studioModalSubtitle">Video &amp; animation unlock with the Studio plan.</p>
+      <div class="modal-actions">
+        <button onclick="handleStudioPurchase('monthly')">Subscribe Monthly</button>
+        <button onclick="handleStudioPurchase('yearly')">Subscribe Yearly</button>
+        <button class="button-secondary" onclick="handleRestorePurchases(true)">Restore Purchases</button>
+      </div>
+      <div id="studioModalStatus" class="modal-status"></div>
+      <div class="modal-actions">
+        <button class="button-secondary" onclick="closeStudioModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <footer>Prompt Orchestrator Kiosk — desktop helper</footer>
 
   <script>
@@ -579,6 +637,13 @@
       allow_animation: false,
       capabilities: { visual: true, audio: true, video: false, animation: false },
     };
+    const STUDIO_PRODUCTS = {
+      monthly: "com.metacortexstudio.promptorchestrator.studio.monthly",
+      yearly: "com.metacortexstudio.promptorchestrator.studio.yearly",
+    };
+    const studioModal = document.getElementById("studioModal");
+    const studioModalSubtitle = document.getElementById("studioModalSubtitle");
+    const studioModalStatus = document.getElementById("studioModalStatus");
 
     function applySecretMask() {
       const imageKey = document.getElementById("imageApiKey");
@@ -619,7 +684,7 @@
       const animationAllowed = !!entitlementsState?.capabilities?.animation;
       const noteText = videoAllowed || animationAllowed
         ? "Video & animation enabled for this plan."
-        : "Video & animation require the Studio plan (coming soon).";
+        : "Video & animation require the Studio plan.";
 
       const planLabel = document.getElementById("planLabel");
       if (planLabel) {
@@ -635,24 +700,26 @@
       const videoCheckbox = document.getElementById("modalityVideo");
       const animationCheckbox = document.getElementById("modalityAnimation");
       if (videoCheckbox) {
-        videoCheckbox.disabled = !videoAllowed;
         if (!videoAllowed) videoCheckbox.checked = false;
         const label = videoCheckbox.closest("label");
         if (label) label.classList.toggle("locked-option", !videoAllowed);
+        videoCheckbox.setAttribute("aria-disabled", videoAllowed ? "false" : "true");
       }
       if (animationCheckbox) {
-        animationCheckbox.disabled = !animationAllowed;
         if (!animationAllowed) animationCheckbox.checked = false;
         const label = animationCheckbox.closest("label");
         if (label) label.classList.toggle("locked-option", !animationAllowed);
+        animationCheckbox.setAttribute("aria-disabled", animationAllowed ? "false" : "true");
       }
 
       const promptType = document.getElementById("promptType");
       if (promptType) {
-        const videoOption = promptType.querySelector('option[value="video"]');
-        const animationOption = promptType.querySelector('option[value="animation"]');
-        if (videoOption) videoOption.disabled = !videoAllowed;
-        if (animationOption) animationOption.disabled = !animationAllowed;
+        if (!videoAllowed && promptType.value === "video") {
+          promptType.value = "";
+        }
+        if (!animationAllowed && promptType.value === "animation") {
+          promptType.value = "";
+        }
       }
     }
 
@@ -696,6 +763,119 @@
       if (!silent) {
         setStatus("Entitlements unavailable; using CORE.", "error");
       }
+    }
+
+    function openStudioModal(reason = "") {
+      if (studioModalSubtitle) {
+        let subtitle = "Video & animation unlock with the Studio plan.";
+        if (reason === "video") subtitle = "Video requires a Studio subscription.";
+        if (reason === "animation") subtitle = "Animation requires a Studio subscription.";
+        if (reason === "restore") subtitle = "Restore purchases or subscribe to unlock Studio.";
+        studioModalSubtitle.textContent = subtitle;
+      }
+      if (studioModalStatus) studioModalStatus.textContent = "";
+      if (studioModal) {
+        studioModal.classList.add("active");
+        studioModal.setAttribute("aria-hidden", "false");
+      }
+    }
+
+    function closeStudioModal() {
+      if (studioModal) {
+        studioModal.classList.remove("active");
+        studioModal.setAttribute("aria-hidden", "true");
+      }
+    }
+
+    function setStudioModalStatus(text, tone = "info") {
+      if (!studioModalStatus) return;
+      studioModalStatus.textContent = text;
+      studioModalStatus.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#cbd5f5";
+    }
+
+    function normalizeStudioResult(result, fallbackMessage) {
+      const plan = result?.plan === "studio" ? "studio" : "core";
+      const hasOk = typeof result?.ok === "boolean";
+      return {
+        ok: hasOk ? result.ok : plan === "studio",
+        message: result?.message || fallbackMessage || "Studio action completed.",
+        plan,
+        active_product_ids: Array.isArray(result?.active_product_ids) ? result.active_product_ids : [],
+        checked_product_ids: Array.isArray(result?.checked_product_ids) ? result.checked_product_ids : [],
+        ts_utc: result?.ts_utc || new Date().toISOString(),
+        source: result?.source || "stub",
+      };
+    }
+
+    function applyStudioResult(result) {
+      const plan = result.plan === "studio" ? "studio" : "core";
+      entitlementsState = {
+        ...entitlementsState,
+        plan,
+        allow_video: plan === "studio",
+        allow_animation: plan === "studio",
+        capabilities: {
+          visual: true,
+          audio: true,
+          video: plan === "studio",
+          animation: plan === "studio",
+        },
+        active_product_ids: result.active_product_ids,
+        checked_product_ids: result.checked_product_ids,
+        ts_utc: result.ts_utc,
+        source: result.source,
+      };
+      updateModalityGateUI();
+    }
+
+    async function runStudioAction(action, productId = null) {
+      let data = null;
+      try {
+        if (window.pywebview?.api) {
+          if (action === "refresh" && window.pywebview.api.studio_refresh_entitlements) {
+            data = await window.pywebview.api.studio_refresh_entitlements();
+          } else if (action === "restore" && window.pywebview.api.studio_restore) {
+            data = await window.pywebview.api.studio_restore();
+          } else if (action === "purchase" && window.pywebview.api.studio_purchase) {
+            data = await window.pywebview.api.studio_purchase({ product_id: productId });
+          }
+        }
+        if (!data) {
+          const path = action === "refresh"
+            ? "/studio/refresh-entitlements"
+            : action === "restore"
+              ? "/studio/restore"
+              : "/studio/purchase";
+          const body = action === "purchase" ? { product_id: productId } : {};
+          data = await apiRequest(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+        }
+      } catch (err) {
+        return normalizeStudioResult({}, err.message || "Studio action failed.");
+      }
+      return normalizeStudioResult(data, "Studio action failed.");
+    }
+
+    async function handleRestorePurchases() {
+      openStudioModal("restore");
+      setStudioModalStatus("Restoring purchases...", "info");
+      const result = await runStudioAction("restore");
+      applyStudioResult(result);
+      setStudioModalStatus(result.message, result.ok ? "success" : "error");
+      setStatus(result.message, result.ok ? "success" : "error");
+    }
+
+    async function handleStudioPurchase(planKey) {
+      openStudioModal(planKey);
+      const productId = planKey === "yearly" ? STUDIO_PRODUCTS.yearly : STUDIO_PRODUCTS.monthly;
+      setStudioModalStatus("Starting purchase...", "info");
+      const result = await runStudioAction("purchase", productId);
+      applyStudioResult(result);
+      setStudioModalStatus(result.message, result.ok ? "success" : "error");
+      setStatus(result.message, result.ok ? "success" : "error");
     }
 
     function renderOnboarding() {
@@ -857,6 +1037,45 @@
     function setStatus(text, tone = "info") {
       statusEl.textContent = text;
       statusEl.style.color = tone === "error" ? "#f87171" : tone === "success" ? "#34d399" : "#f3f4f5";
+    }
+
+    function setupStudioGates() {
+      const promptType = document.getElementById("promptType");
+      if (promptType) {
+        let lastValue = promptType.value || "";
+        promptType.addEventListener("change", () => {
+          const nextValue = promptType.value || "";
+          if ((nextValue === "video" || nextValue === "animation") && !entitlementsState?.capabilities?.[nextValue]) {
+            openStudioModal(nextValue);
+            setStatus("Requires Studio subscription.", "error");
+            promptType.value = lastValue;
+            return;
+          }
+          lastValue = promptType.value || "";
+        });
+      }
+
+      const videoCheckbox = document.getElementById("modalityVideo");
+      if (videoCheckbox) {
+        videoCheckbox.addEventListener("change", () => {
+          if (videoCheckbox.checked && !entitlementsState?.capabilities?.video) {
+            openStudioModal("video");
+            setStatus("Requires Studio subscription.", "error");
+            videoCheckbox.checked = false;
+          }
+        });
+      }
+
+      const animationCheckbox = document.getElementById("modalityAnimation");
+      if (animationCheckbox) {
+        animationCheckbox.addEventListener("change", () => {
+          if (animationCheckbox.checked && !entitlementsState?.capabilities?.animation) {
+            openStudioModal("animation");
+            setStatus("Requires Studio subscription.", "error");
+            animationCheckbox.checked = false;
+          }
+        });
+      }
     }
 
     function disableContextMenus() {
@@ -1122,6 +1341,7 @@
     };
 
     disableContextMenus();
+    setupStudioGates();
     if (telemetryToggle) {
       telemetryToggle.addEventListener("change", (event) => toggleTelemetry(event.target.checked));
     }

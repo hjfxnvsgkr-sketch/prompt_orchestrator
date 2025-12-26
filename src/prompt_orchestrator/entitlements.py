@@ -44,3 +44,7 @@ def snapshot() -> dict:
 
 def refresh_entitlements() -> dict:
     return studio.refresh_entitlements()
+
+
+def run_storekit_action(action: str, product_id: str | None = None) -> dict:
+    return studio.run_storekit_action(action, product_id=product_id)

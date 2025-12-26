@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "0.1.1",
+      "platform": "macos",
+      "channel": "mas",
+      "highlights": [
+        "Studio purchase/restore flows now user-initiated with visible UI feedback",
+        "StoreKit helper supports refresh, restore, and purchase actions",
+        "App Review completeness fix for Video/Animation/Restore buttons"
+      ],
+      "artifacts": [
+        {
+          "name": "PromptOrchestrator-MAS.pkg",
+          "path": "desktop/dist/PromptOrchestrator-MAS.pkg",
+          "build": "0.1.1",
+          "size_bytes": 25875739,
+          "sha256": "d6ae6d75581c7122f96f9c5cc2fbaa797c270aefcbe270b36d599815b9857111",
+          "built_at_utc": "2025-12-26T22:59:46Z"
+        }
+      ]
+    },
+    {
       "version": "0.0.9",
       "platform": "macos",
       "channel": "mas",

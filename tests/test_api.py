@@ -178,3 +178,56 @@ def test_video_animation_allowed_in_studio_plan(tmp_path: Path, monkeypatch) -> 
         assert animation.json()["modality"] == "animation"
     finally:
         server.app.dependency_overrides = {}
+
+
+def test_studio_refresh_endpoint_ok(monkeypatch) -> None:
+    payload = {
+        "ok": True,
+        "message": "Studio subscription active.",
+        "plan": "studio",
+        "active_product_ids": [server.studio_entitlements.STUDIO_MONTHLY],
+        "checked_product_ids": [
+            server.studio_entitlements.STUDIO_MONTHLY,
+            server.studio_entitlements.STUDIO_YEARLY,
+        ],
+        "ts_utc": "2025-01-01T00:00:00Z",
+        "source": "storekit",
+    }
+    monkeypatch.setattr(server.studio_entitlements, "run_storekit_action", lambda action, product_id=None: payload)
+    client = TestClient(server.app)
+    resp = client.post("/studio/refresh-entitlements")
+    resp.raise_for_status()
+    assert resp.json() == payload
+
+
+def test_studio_purchase_missing_helper(monkeypatch) -> None:
+    payload = {
+        "ok": False,
+        "message": "StoreKit helper not available.",
+        "plan": "core",
+        "active_product_ids": [],
+        "checked_product_ids": [
+            server.studio_entitlements.STUDIO_MONTHLY,
+            server.studio_entitlements.STUDIO_YEARLY,
+        ],
+        "ts_utc": "2025-01-01T00:00:00Z",
+        "source": "stub",
+    }
+    monkeypatch.setattr(server.studio_entitlements, "run_storekit_action", lambda action, product_id=None: payload)
+    client = TestClient(server.app)
+    resp = client.post("/studio/purchase", json={"product_id": server.studio_entitlements.STUDIO_MONTHLY})
+    resp.raise_for_status()
+    assert resp.json() == payload
+
+
+def test_studio_restore_handles_exception(monkeypatch) -> None:
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(server.studio_entitlements, "run_storekit_action", boom)
+    client = TestClient(server.app)
+    resp = client.post("/studio/restore")
+    resp.raise_for_status()
+    payload = resp.json()
+    assert payload["ok"] is False
+    assert payload["source"] == "stub"

@@ -12,6 +12,7 @@ import sys
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 import importlib.util
@@ -217,6 +218,52 @@ class WorkerAPI:
         except Exception:
             pass
         return _entitlement_snapshot()
+
+    def _studio_stub(self, message: str) -> dict:
+        ts_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        return {
+            "ok": False,
+            "message": message,
+            "plan": "core",
+            "active_product_ids": [],
+            "checked_product_ids": [
+                "com.metacortexstudio.promptorchestrator.studio.monthly",
+                "com.metacortexstudio.promptorchestrator.studio.yearly",
+            ],
+            "ts_utc": ts_utc,
+            "source": "stub",
+        }
+
+    def studio_refresh_entitlements(self) -> dict:
+        try:
+            if hasattr(entitlements, "run_storekit_action"):
+                return entitlements.run_storekit_action("refresh")
+        except Exception:
+            pass
+        return self._studio_stub("StoreKit helper unavailable.")
+
+    def studio_restore(self) -> dict:
+        try:
+            if hasattr(entitlements, "run_storekit_action"):
+                return entitlements.run_storekit_action("restore")
+        except Exception:
+            pass
+        return self._studio_stub("Restore failed: StoreKit helper unavailable.")
+
+    def studio_purchase(self, payload=None) -> dict:
+        product_id = None
+        if isinstance(payload, dict):
+            product_id = payload.get("product_id")
+        elif isinstance(payload, str):
+            product_id = payload
+        if not product_id:
+            return self._studio_stub("Missing product_id for purchase.")
+        try:
+            if hasattr(entitlements, "run_storekit_action"):
+                return entitlements.run_storekit_action("purchase", product_id=product_id)
+        except Exception:
+            pass
+        return self._studio_stub("Purchase failed: StoreKit helper unavailable.")
 
 
 def _resolve_kiosk_index() -> Path:

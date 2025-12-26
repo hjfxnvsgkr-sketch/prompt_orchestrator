@@ -1,4 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
 
@@ -76,7 +77,7 @@ app = BUNDLE(
         "CFBundleName": "PromptOrchestrator",
         "CFBundleDisplayName": "Prompt Orchestrator",
         "CFBundleIconName": "AppIcon",
-        "CFBundleShortVersionString": "0.0.9",
-        "CFBundleVersion": "0.0.10",
+        "CFBundleShortVersionString": os.environ.get("PROMPT_ORCHESTRATOR_VERSION", "0.1.1"),
+        "CFBundleVersion": os.environ.get("PROMPT_ORCHESTRATOR_VERSION", "0.1.1"),
     },
 )

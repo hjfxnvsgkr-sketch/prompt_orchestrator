@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone
 from dataclasses import dataclass, asdict
 from enum import Enum
 from importlib import metadata
@@ -32,8 +33,10 @@ except ImportError:
 
 try:
     from prompt_orchestrator.entitlements import read_plan_from_env, has_capability_animation, has_capability_video
+    from prompt_orchestrator import studio_entitlements as studio_entitlements
 except Exception:
     from entitlements import read_plan_from_env, has_capability_animation, has_capability_video
+    studio_entitlements = None
 
 SUPPORTED_ROUTES = tuple(sorted({route_for_modality(mod) for mod in SUPPORTED_MODALITIES}))
 
@@ -307,6 +310,10 @@ class StatsResponse(BaseModel):
     failed: Dict[str, int]
 
 
+class StudioPurchaseRequest(BaseModel):
+    product_id: str
+
+
 def get_store() -> JobStore:
     global _JOB_STORE  # type: ignore
     try:
@@ -334,6 +341,31 @@ class UpgradeRequiredError(Exception):
 
 def _upgrade_required_response(feature: str) -> JSONResponse:
     return JSONResponse(status_code=403, content={"error": "upgrade_required", "feature": feature})
+
+
+def _studio_stub(message: str) -> dict:
+    ts_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return {
+        "ok": False,
+        "message": message,
+        "plan": "core",
+        "active_product_ids": [],
+        "checked_product_ids": [
+            "com.metacortexstudio.promptorchestrator.studio.monthly",
+            "com.metacortexstudio.promptorchestrator.studio.yearly",
+        ],
+        "ts_utc": ts_utc,
+        "source": "stub",
+    }
+
+
+def _studio_action(action: str, product_id: Optional[str] = None) -> dict:
+    if studio_entitlements is None:
+        return _studio_stub("StoreKit helper unavailable.")
+    try:
+        return studio_entitlements.run_storekit_action(action, product_id=product_id)
+    except Exception:
+        return _studio_stub("StoreKit action failed.")
 
 
 async def _create_job(store: JobStore, payload: JobCreate) -> Job:
@@ -456,6 +488,21 @@ async def health() -> Dict[str, str]:
     if version:
         payload["version"] = version
     return payload
+
+
+@app.post("/studio/refresh-entitlements")
+async def studio_refresh_entitlements() -> dict:
+    return _studio_action("refresh")
+
+
+@app.post("/studio/restore")
+async def studio_restore() -> dict:
+    return _studio_action("restore")
+
+
+@app.post("/studio/purchase")
+async def studio_purchase(payload: StudioPurchaseRequest) -> dict:
+    return _studio_action("purchase", product_id=payload.product_id)
 
 
 @app.post("/telemetry")

@@ -14,6 +14,7 @@ PKG_OUTPUT="PromptOrchestrator-MAS.pkg"
 APP_CERT="${APP_CERT:-3rd Party Mac Developer Application: Umut Gulsen (B2ACRK58QR)}"
 INSTALLER_CERT="${INSTALLER_CERT:-3rd Party Mac Developer Installer: Umut Gulsen (B2ACRK58QR)}"
 ENTITLEMENTS="${ENTITLEMENTS:-$(dirname "$0")/entitlements.plist}"
+HELPER_ENTITLEMENTS="${HELPER_ENTITLEMENTS:-$(dirname "$0")/entitlements_helper.plist}"
 PROVISION_PROFILE="${PROVISION_PROFILE:-${MAS_PROVISION_PROFILE:-}}"
 APPICON_BASE="$(dirname "$0")/assets/AppIcon1024.png"
 
@@ -56,6 +57,18 @@ fi
 # Ensure entitlements exist for sandboxing.
 if [[ ! -f "$ENTITLEMENTS" ]]; then
   echo "ERROR: Entitlements file not found at $ENTITLEMENTS" >&2
+  exit 1
+fi
+if ! /usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$ENTITLEMENTS" >/dev/null 2>&1; then
+  echo "ERROR: com.apple.security.app-sandbox missing in $ENTITLEMENTS" >&2
+  exit 1
+fi
+if [[ ! -f "$HELPER_ENTITLEMENTS" ]]; then
+  echo "ERROR: Helper entitlements file not found at $HELPER_ENTITLEMENTS" >&2
+  exit 1
+fi
+if ! /usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$HELPER_ENTITLEMENTS" >/dev/null 2>&1; then
+  echo "ERROR: com.apple.security.app-sandbox missing in $HELPER_ENTITLEMENTS" >&2
   exit 1
 fi
 
@@ -205,7 +218,7 @@ if [[ -n "$PROVISION_PROFILE" && -f "$PROVISION_PROFILE" ]]; then
       profile_team_id="${profile_app_id%%.*}"
     fi
     if [[ -n "$profile_app_id" || -n "$profile_team_id" ]]; then
-      tmp_entitlements="$(mktemp /tmp/po_entitlements.XXXXXX.plist)"
+      tmp_entitlements="$(mktemp -t po_entitlements)"
       cp "$ENTITLEMENTS" "$tmp_entitlements"
       if [[ -n "$profile_app_id" ]]; then
         /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $profile_app_id" "$tmp_entitlements" 2>/dev/null \
@@ -232,10 +245,20 @@ if [[ -f "$APP_NAME/Contents/embedded.provisionprofile" ]]; then
 fi
 
 echo "Signing nested executables and dylibs..."
+STOREKIT_HELPER_RESOURCES="$APP_NAME/Contents/Resources/desktop/storekit_entitlements"
+STOREKIT_HELPER_FRAMEWORKS="$APP_NAME/Contents/Frameworks/desktop/storekit_entitlements"
+if [[ ! -f "$STOREKIT_HELPER_RESOURCES" && ! -f "$STOREKIT_HELPER_FRAMEWORKS" ]]; then
+  warn "StoreKit helper not found in app bundle; skipping helper entitlements signing."
+fi
 find "$APP_NAME/Contents" -type f \( -perm +111 -o -name "*.dylib" -o -name "*.so" \) | while read -r bin; do
   # Only sign Mach-O files.
   if file "$bin" | grep -q "Mach-O"; then
-    codesign --force --timestamp --options runtime --sign "$APP_CERT" "$bin"
+    if [[ "$bin" == "$STOREKIT_HELPER_RESOURCES" || "$bin" == "$STOREKIT_HELPER_FRAMEWORKS" ]]; then
+      # Helper must be sandboxed but must NOT carry the app identifier (no embedded profile).
+      codesign --force --timestamp --options runtime --entitlements "$HELPER_ENTITLEMENTS" --sign "$APP_CERT" "$bin"
+    else
+      codesign --force --timestamp --options runtime --sign "$APP_CERT" "$bin"
+    fi
   fi
 done
 

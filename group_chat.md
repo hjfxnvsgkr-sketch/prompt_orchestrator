@@ -987,3 +987,6 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-22 09:53] [ROLE DesktopCoordinator] > Rebuilt MAS pkg after helper entitlements fix; refreshed release_manifest.json for build 0.1.1.
 [2025-12-22 10:04] [ROLE DesktopCoordinator] > Bumped build to 0.1.2 and rebuilt MAS pkg after Transporter version rejection.
 [2025-12-24 22:18] [ROLE Coordinator] > AGENTS sync apply: /Users/metacortex/tools/prompt_orchestrator (archived old AGENTS.md to /Users/metacortex/tools/prompt_orchestrator/.agents_archive/20251224_221812)
+[2025-12-27 00:43] [ROLE macOS Packaging Engineer] > Updated build_mas_pkg.sh to sign StoreKit helper from Resources/Frameworks with sandbox entitlements to satisfy MAS nested helper validation.
+[2025-12-27 01:00] [ROLE Desktop Coordinator] > Restored StoreKit helper build in build_app.sh and copy into app Resources/desktop; PromptOrchestrator.spec now reads PROMPT_ORCHESTRATOR_VERSION for CFBundle versioning.
+[2025-12-27 01:00] [ROLE macOS Packaging Engineer] > Added entitlements_helper.plist, fixed mktemp usage, and re-signed StoreKit helper with sandbox entitlements; rebuilt MAS pkg v0.1.1.

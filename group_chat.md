@@ -980,3 +980,10 @@ RESEND_API_KEY alınacak ve mail testi tekrar denenecek.
 [2025-12-21 20:46] [ROLE DesktopCoordinator] > Normalized v2 tree (providers, samples, packaging/docs); kept runtime artifacts untracked for later cleanup.
 [2025-12-21 21:04] [ROLE DesktopCoordinator] > Ran pytest (entitlements/classifier/api) + smoke_test_backend; build_app.sh completed successfully.
 [2025-12-21 21:48] [ROLE DesktopCoordinator] > Wired visual pipeline to real image provider (env-based) with stub fallback; Worker Control now sends IMAGE_API_KEY/IMAGE_AI_ENDPOINT via env.
+[2025-12-22 08:13] [ROLE DesktopCoordinator] > Built macOS 0.1.0 MAS package with StoreKit entitlements helper bundled; updated docs/manifest.
+[2025-12-22 08:34] [ROLE DesktopCoordinator] > Re-signed StoreKit helper with sandbox entitlements and rebuilt MAS pkg for 0.1.0 (Transporter fix).
+[2025-12-22 09:30] [ROLE DesktopCoordinator] > Bumped CFBundleVersion to 0.1.1 and rebuilt MAS pkg (Transporter version requirement).
+[2025-12-22 09:44] [ROLE DesktopCoordinator] > Added helper entitlements (no app identifier) and rebuilt MAS pkg for TestFlight nested executable validation.
+[2025-12-22 09:53] [ROLE DesktopCoordinator] > Rebuilt MAS pkg after helper entitlements fix; refreshed release_manifest.json for build 0.1.1.
+[2025-12-22 10:04] [ROLE DesktopCoordinator] > Bumped build to 0.1.2 and rebuilt MAS pkg after Transporter version rejection.
+[2025-12-24 22:18] [ROLE Coordinator] > AGENTS sync apply: /Users/metacortex/tools/prompt_orchestrator (archived old AGENTS.md to /Users/metacortex/tools/prompt_orchestrator/.agents_archive/20251224_221812)
